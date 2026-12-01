@@ -66,7 +66,7 @@ def test_cg_newton_rejects_invalid_cg_curvature(
         precision="single",
         preconditioner="none",
     )
-    optimizer._cg_A = lambda vector: invalid_product * vector
+    optimizer.operator.hvp = lambda inputs, vector, damping: invalid_product * vector
     rhs = tf.constant([1.0, -2.0])
 
     direction, iterations, relative_residual = optimizer._cg_solve(
@@ -74,6 +74,8 @@ def test_cg_newton_rejects_invalid_cg_curvature(
         x0=tf.zeros_like(rhs),
         iter_max=tf.constant(5),
         tol=tf.constant(1.0e-10),
+        inputs=tf.zeros([1, 1, 1, 1, 1]),
+        damping=tf.constant(0.0),
     )
 
     np.testing.assert_allclose(direction, 0.0)
@@ -205,6 +207,170 @@ def test_cg_newton_solves_coupled_quadratic(
     assert final_cost < initial_cost
     assert 1 < int(optimizer.last_cg_iterations.numpy()) <= 6
     assert float(optimizer.last_cg_relative_residual.numpy()) < 1.0e-10
+
+
+@pytest.mark.parametrize("operator_kind", ["autodiff", "banded"])
+@pytest.mark.parametrize(
+    ("line_search", "compiled"),
+    [("armijo", False), ("armijo", True), ("hager-zhang", True), ("wolfe", True)],
+)
+@pytest.mark.parametrize("precision", ["single", "double"])
+@pytest.mark.parametrize("warm_start", [False, True])
+def test_repeated_solves_use_current_inputs_without_retracing(
+    operator_kind, line_search, compiled, precision, warm_start
+):
+    dtype = tf.float32 if precision == "single" else tf.float64
+    tolerance = 1.0e-6 if precision == "single" else 1.0e-10
+    shape = (1, 1, 2, 3)
+    mapping = MappingIdentity(
+        [], tf.zeros(shape, dtype), tf.zeros(shape, dtype), precision=precision
+    )
+
+    def energy(U, V, inputs):
+        scale = inputs[0, 0, 0, 0, 0]
+        return 0.5 * scale * tf.reduce_sum((U - scale) ** 2 + (V + scale) ** 2)
+
+    operator_cls = ADOperator if operator_kind == "autodiff" else SSABandedADOperator
+    probe_options = {} if operator_cls is ADOperator else {"probe_mode": "autodiff"}
+    operator = operator_cls(energy, mapping, precision=precision, **probe_options)
+    optimizer = OptimizerCGNewton(
+        cost_fn=energy,
+        map=mapping,
+        operator=operator,
+        precision=precision,
+        print_cost=False,
+        line_search_method=line_search,
+        line_search_compile=compiled,
+        iter_max=1,
+        damping=0.0,
+        preconditioner="none",
+        warm_start=warm_start,
+    )
+    compiled_search = (
+        optimizer.line_search.search_result
+        if line_search == "hager-zhang"
+        else optimizer.line_search.search
+    )
+    trace_counts = []
+    for scale in [1.0, 4.0, 2.0, 7.0, 3.0]:
+        mapping.set_theta([tf.zeros(shape, dtype), tf.zeros(shape, dtype)])
+        optimizer.minimize(tf.fill([1, 1, 1, 2, 3], tf.constant(scale, dtype)))
+        np.testing.assert_allclose(mapping.U, scale, rtol=tolerance, atol=tolerance)
+        np.testing.assert_allclose(mapping.V, -scale, rtol=tolerance, atol=tolerance)
+        trace_counts.append(
+            (
+                optimizer._cg_solve.experimental_get_tracing_count(),
+                compiled_search.experimental_get_tracing_count(),
+            )
+        )
+    assert trace_counts == [trace_counts[0]] * len(trace_counts)
+
+
+@pytest.mark.parametrize(
+    "operator_cls", [ADOperator, SSABandedADOperator, MOLHOBandedADOperator]
+)
+@pytest.mark.parametrize("precision", ["single", "double"])
+@pytest.mark.parametrize("warm_start", [False, True])
+def test_repeated_solves_use_current_and_adapted_damping(
+    operator_cls, precision, warm_start
+):
+    dtype = tf.float32 if precision == "single" else tf.float64
+    tolerance = 1.0e-6 if precision == "single" else 1.0e-10
+    nz = 2 if operator_cls is MOLHOBandedADOperator else 1
+    shape = (1, nz, 2, 3)
+    mapping = MappingIdentity(
+        [], tf.zeros(shape, dtype), tf.zeros(shape, dtype), precision=precision
+    )
+
+    def energy(U, V, inputs):
+        del inputs
+        return 0.5 * tf.reduce_sum((U - 1.0) ** 2 + (V + 1.0) ** 2)
+
+    probe_options = {} if operator_cls is ADOperator else {"probe_mode": "autodiff"}
+    optimizer = OptimizerCGNewton(
+        cost_fn=energy,
+        map=mapping,
+        operator=operator_cls(energy, mapping, precision, **probe_options),
+        precision=precision,
+        print_cost=False,
+        iter_max=2,
+        damping_adaptive=True,
+        damping_down=0.25,
+        preconditioner="none",
+        warm_start=warm_start,
+    )
+    for damping in [2.0, 4.0, 1.0]:
+        mapping.set_theta([tf.zeros(shape, dtype), tf.zeros(shape, dtype)])
+        optimizer.update_parameters(iter_max=2, damping=tf.constant(damping, dtype))
+        optimizer.minimize(tf.zeros([1, 1, 1, 2, 3], dtype))
+        # Both Armijo searches accept alpha=1; the second step uses damping/4.
+        expected = 1.0 - damping / (1.0 + damping) * (damping / 4) / (1 + damping / 4)
+        np.testing.assert_allclose(mapping.U, expected, rtol=tolerance, atol=tolerance)
+        np.testing.assert_allclose(mapping.V, -expected, rtol=tolerance, atol=tolerance)
+    assert optimizer._cg_solve.experimental_get_tracing_count() == 1
+
+
+@pytest.mark.parametrize(
+    "operator_cls", [ADOperator, SSABandedADOperator, MOLHOBandedADOperator]
+)
+@pytest.mark.parametrize("precision", ["single", "double"])
+@pytest.mark.parametrize("line_search", ["armijo", "hager-zhang"])
+def test_repeated_nonlinear_solves_with_backtracking(
+    operator_cls, precision, line_search
+):
+    dtype = tf.float32 if precision == "single" else tf.float64
+    tolerance = 2.0e-4 if precision == "single" else 1.0e-8
+    nz = 2 if operator_cls is MOLHOBandedADOperator else 1
+    shape = (1, nz, 3, 4)
+    pattern = tf.reshape(
+        tf.linspace(tf.cast(0.5, dtype), tf.cast(1.5, dtype), 12), [1, 1, 3, 4]
+    )
+    mapping = MappingIdentity(
+        [], tf.zeros(shape, dtype), tf.zeros(shape, dtype), precision
+    )
+
+    def energy(U, V, inputs):
+        target = inputs[0, 0, 0, 0, 0] * pattern
+        errors = tf.concat([U - target, V + target], axis=1)
+        dx = errors[..., 1:] - errors[..., :-1]
+        dy = errors[..., 1:, :] - errors[..., :-1, :]
+        return (
+            0.5 * tf.reduce_sum(errors**2)
+            + 0.05 * tf.reduce_sum(errors**4)
+            + 0.1 * (tf.reduce_sum(dx**2) + tf.reduce_sum(dy**2))
+        )
+
+    probe_options = {} if operator_cls is ADOperator else {"probe_mode": "autodiff"}
+    optimizer = OptimizerCGNewton(
+        energy,
+        mapping,
+        operator=operator_cls(energy, mapping, precision, **probe_options),
+        precision=precision,
+        print_cost=False,
+        line_search_method=line_search,
+        iter_max=12,
+        damping=0.01,
+        damping_adaptive=True,
+        damping_min=1.0e-8,
+        preconditioner="none" if operator_cls is ADOperator else "block_jacobi",
+        cg_max_iter=60,
+        cg_tol=1.0e-6 if precision == "single" else 1.0e-10,
+        warm_start=True,
+    )
+    # Oversized Hager-Zhang trials exercise bracketing.
+    optimizer.line_search.step_size_initial = (
+        4.0 if line_search == "hager-zhang" else 1.0
+    )
+    traces = []
+    for scale in [1.0, -0.5, 1.25]:
+        inputs = tf.fill([1, 1, 1, 3, 4], tf.constant(scale, dtype))
+        costs = optimizer.minimize(inputs).numpy()
+        expected = tf.broadcast_to(scale * pattern, shape).numpy()
+        np.testing.assert_allclose(mapping.U, expected, rtol=tolerance, atol=tolerance)
+        np.testing.assert_allclose(mapping.V, -expected, rtol=tolerance, atol=tolerance)
+        assert np.all(np.diff(costs) <= tolerance * max(1.0, costs[0]))
+        traces.append(optimizer._cg_solve.experimental_get_tracing_count())
+    assert traces == [traces[0]] * len(traces)
 
 
 @pytest.mark.parametrize("periodic", [False, True], ids=["local", "periodic"])
