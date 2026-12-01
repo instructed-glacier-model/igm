@@ -21,8 +21,8 @@ class OptimizerCGNewton(Optimizer):
     Matrix-free preconditioned Newton-CG optimizer.
 
     Each outer iteration solves ``(H + damping I) p = -g`` with a compiled PCG
-    loop. Stable callables and variable-backed damping/preconditioner state let
-    that graph be reused across Newton iterations.
+    loop. Tensor arguments and variable-backed operator/preconditioner state
+    let the compiled graphs be reused across Newton iterations and solves.
     """
 
     def __init__(
@@ -120,11 +120,6 @@ class OptimizerCGNewton(Optimizer):
         if getattr(self.preconditioner, "needs_operator", False):
             self.preconditioner.set_operator(self.operator)
 
-        self._cg_A: Optional[Callable] = None
-        self._line_search_eval_fn: Optional[Callable] = None
-        self._line_search_theta: Optional[tf.Variable] = None
-        self._line_search_p: Optional[tf.Variable] = None
-
     def update_parameters(self, iter_max: int, damping: float) -> None:
         self.iter_max.assign(iter_max)
         self.damping = tf.cast(damping, self.precision)
@@ -184,9 +179,14 @@ class OptimizerCGNewton(Optimizer):
         x0: tf.Tensor,
         iter_max: tf.Tensor,
         tol: tf.Tensor,
+        inputs: tf.Tensor,
+        damping: tf.Tensor,
     ) -> Tuple[tf.Tensor, tf.Tensor, tf.Tensor]:
         """Solve ``(H + damping I) x = b`` with compiled PCG."""
-        A = self._cg_A
+
+        def A(vector):
+            return self.operator.hvp(inputs, vector, damping)
+
         pre = self.preconditioner.apply
 
         x = x0
@@ -249,7 +249,9 @@ class OptimizerCGNewton(Optimizer):
         return x, i, relres
 
     @tf.function
-    def _get_grad_cg_newton(self, inputs: tf.Tensor) -> Tuple[
+    def _get_grad_cg_newton(
+        self, inputs: tf.Tensor
+    ) -> Tuple[
         tf.Tensor,
         List[tf.Tensor | tf.Variable],
         List[tf.Tensor | tf.Variable],
@@ -300,6 +302,22 @@ class OptimizerCGNewton(Optimizer):
             )
         )
 
+    @tf.function(autograph=False, reduce_retracing=True)
+    def _compiled_line_search(
+        self,
+        theta_flat: tf.Tensor,
+        p_flat: tf.Tensor,
+        inputs: tf.Tensor,
+        vg0: Optional[ValueAndGradient] = None,
+    ) -> tf.Tensor:
+        # Create the callback once per trace, not once per solve.
+        def evaluate(alpha):
+            trial = theta_flat + alpha * p_flat
+            cost, grad = self.operator.cost_grad_at(inputs, trial)
+            return ValueAndGradient(x=alpha, f=cost, df=self._dot(grad, p_flat))
+
+        return self.line_search.search(theta_flat, p_flat, evaluate, val_0=vg0)
+
     def _line_search(
         self,
         theta_flat: tf.Tensor,
@@ -309,14 +327,7 @@ class OptimizerCGNewton(Optimizer):
     ) -> tf.Tensor:
         """Run the compiled search or the eager Armijo path."""
         if self.line_search_compile:
-            self._line_search_theta.assign(theta_flat)
-            self._line_search_p.assign(p_flat)
-            return self.line_search.search(
-                theta_flat,
-                p_flat,
-                self._line_search_eval_fn,
-                val_0=vg0,
-            )
+            return self._compiled_line_search(theta_flat, p_flat, input, vg0)
 
         if vg0 is None:
             f0, grad0 = self.operator.cost_grad_at(input, theta_flat)
@@ -349,32 +360,7 @@ class OptimizerCGNewton(Optimizer):
             with tf.device(theta_flat.device):
                 self._p_prev = tf.Variable(tf.zeros_like(theta_flat), trainable=False)
 
-        # Keep the HVP callable stable; damping changes through its variable.
         _damping_var = tf.Variable(self.damping, dtype=self.precision, trainable=False)
-
-        def _cg_A(v_flat: tf.Tensor) -> tf.Tensor:
-            return self.operator.hvp(input, v_flat, _damping_var)
-
-        self._cg_A = _cg_A
-
-        if self.line_search_compile:
-            # Variables carry trial state without retracing compiled searches.
-            with tf.device(theta_flat.device):
-                self._line_search_theta = tf.Variable(theta_flat, trainable=False)
-                self._line_search_p = tf.Variable(
-                    tf.zeros_like(theta_flat), trainable=False
-                )
-
-            def _line_search_eval(alpha: tf.Tensor) -> ValueAndGradient:
-                trial = self._line_search_theta + alpha * self._line_search_p
-                f, grad = self.operator.cost_grad_at(input, trial)
-                return ValueAndGradient(
-                    x=alpha,
-                    f=f,
-                    df=self._dot(grad, self._line_search_p),
-                )
-
-            self._line_search_eval_fn = _line_search_eval
 
         U, V = self.map.get_UV(input)
         self._init_step_state(U, V, theta_flat)
@@ -404,6 +390,8 @@ class OptimizerCGNewton(Optimizer):
                 x0=x0,
                 iter_max=self.cg_max_iter,
                 tol=self.cg_tol,
+                inputs=input,
+                damping=_damping_var.read_value(),
             )
             if self.print_timing:
                 tf.reshape(p_flat, [-1])[0].numpy()
