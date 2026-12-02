@@ -95,14 +95,7 @@ def run(cfg, state):
     # transform from numpy to tensorflow
     for var in nc.variables:
         if not var in ["z", "time"]:
-            if var in ["x", "y"]:
-                setattr(state, var, tf.constant(vars()[var].astype("float32")))
-            else:
-                setattr(
-                    state,
-                    var,
-                    tf.Variable(vars()[var].astype("float32"), trainable=False),
-                )
+            setattr(state, var, tf.constant(vars()[var].astype("float32")))
 
     nc.close()
 

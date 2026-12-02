@@ -1,66 +1,49 @@
 #!/usr/bin/env python3
 
-# Copyright (C) 2021-2025 IGM authors
+# Copyright (C) 2021-2026 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
-import tensorflow as tf
+"""Derive the fields that the inputs lack: grid, thk, topg or usurf, water_level."""
 
+from typing import Optional
+
+import tensorflow as tf
+from omegaconf import DictConfig
+
+from igm.common.core import State
 from igm.processes.thk.masks import WATER_LEVEL_NO_OCEAN
 
 
-def complete_data(state, water_level=None):
-    """
-    This function adds a postriori import fields such as X, Y, x, dx, ....
+def complete_data(state: State, water_level: Optional[DictConfig] = None) -> None:
+    """Add the missing fields as tensors, like every input field.
 
-    ``water_level`` is an optional sub-config with fields ``include`` and
-    ``value``. ``state.water_level`` is always created unless it was loaded
-    from the input file: a uniform 2D field equal to ``value`` when
-    ``include`` is True, otherwise the "no ocean" level
-    (see ``igm.processes.thk.masks``).
+    `water_level` (include, value) sets a uniform sea or lake level; otherwise the
+    domain has no ocean (see igm.processes.thk.masks). Loaded fields are kept.
     """
 
-    # define grids, i.e. state.X and state.Y has same shape as state.thk
+    if not hasattr(state, "topg") and not hasattr(state, "usurf"):
+        raise ValueError("The inputs must hold 'topg' or 'usurf'.")
+
     if not hasattr(state, "X"):
         state.X, state.Y = tf.meshgrid(state.x, state.y)
-
-    # define cell spacing
     if not hasattr(state, "dx"):
         state.dx = state.x[1] - state.x[0]
-
-    # define dX
     if not hasattr(state, "dX"):
         state.dX = tf.ones_like(state.X) * state.dx
 
-    # if thickness is not defined in the netcdf, then it is set to zero
-    if not hasattr(state, "thk"):
-        state.thk = tf.Variable(
-            tf.zeros((state.y.shape[0], state.x.shape[0])), trainable=False
-        )
+    if hasattr(state, "thk"):
+        # Negative thicknesses (interpolation artefacts) make the ice flow fail
+        state.thk = tf.maximum(state.thk, 0.0)
     else:
-        # Clamp to non-negative: some input NetCDFs encode small negative thk
-        # values near ice edges (interpolation/rounding artifacts). The legacy
-        # emulated path masked those out via `tf.where(thk > 0, U, 0)` so it
-        # silently absorbed the inconsistency, but the unified solver feeds
-        # `thk` directly into the gravity + viscosity-column integration and
-        # blows up to NaN on negative values. Clamping here is a global cure.
-        state.thk = tf.Variable(tf.maximum(state.thk, 0.0), trainable=False)
+        state.thk = tf.zeros((state.y.shape[0], state.x.shape[0]))
 
-    assert hasattr(state, "topg") | hasattr(state, "usurf")
-
-    # case usurf defined, topg is not defined
     if not hasattr(state, "topg"):
-        state.topg = tf.Variable(state.usurf - state.thk, trainable=False)
-
-    # case usurf not defined, topg is defined
+        state.topg = state.usurf - state.thk
     if not hasattr(state, "usurf"):
-        state.usurf = tf.Variable(state.topg + state.thk, trainable=False)
+        state.usurf = state.topg + state.thk
 
-    # water_level: a uniform sea/lake level when requested, else "no ocean";
-    # a field loaded from the input file is kept.
     if not hasattr(state, "water_level"):
-        include = water_level is not None and getattr(water_level, "include", False)
-        level = water_level.value if include else WATER_LEVEL_NO_OCEAN
-        state.water_level = tf.Variable(
-            tf.ones_like(state.topg) * tf.cast(level, state.topg.dtype),
-            trainable=False,
-        )
+        level = WATER_LEVEL_NO_OCEAN
+        if getattr(water_level, "include", False):
+            level = water_level.value
+        state.water_level = tf.ones_like(state.topg) * tf.cast(level, state.topg.dtype)
