@@ -1,119 +1,81 @@
 #!/usr/bin/env python3
 
-# Copyright (C) 2021-2025 IGM authors 
+# Copyright (C) 2021-2026 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
-import os,shutil
-import numpy as np 
-import tensorflow as tf 
+"""Write fields on the ice surface, and particle trajectories, to VTK .vtp files."""
 
-from igm.utils.math.getmag import getmag
+import os
+import shutil
+from typing import TYPE_CHECKING
 
-def initialize(cfg, state):
- 
+import numpy as np
+import tensorflow as tf
+from omegaconf import DictConfig
+
+from igm.common.core import State
+from igm.outputs.local import compute_speeds
+
+if TYPE_CHECKING:
+    import pyvista
+
+
+def initialize(cfg: DictConfig, state: State) -> None:
+    reset_folder("vtp")
+    if "particles" in cfg.processes:
+        reset_folder("trajectories")
+
+    surface(state, state.topg, "topg", state.topg).save(os.path.join("vtp", "topg.vtp"))
+
+
+def run(cfg: DictConfig, state: State) -> None:
+    if not state.saveresult:
+        return
+
+    names = cfg.outputs.write_vtp.vars_to_save
+    year = f"{int(state.t.numpy()):06d}"
+
+    compute_speeds(state, names)
+    for name in names:
+        if hasattr(state, name):
+            path = os.path.join("vtp", f"{name}-{year}.vtp")
+            surface(state, state.usurf, name, getattr(state, name)).save(path)
+
+    if "particles" in cfg.processes:
+        path = os.path.join("trajectories", f"traj-{year}.vtp")
+        trajectories(state).save(path)
+
+
+def reset_folder(folder: str) -> None:
+    shutil.rmtree(folder, ignore_errors=True)
+    os.mkdir(folder)
+
+
+def surface(
+    state: State, elevation: tf.Tensor, name: str, field: tf.Tensor
+) -> "pyvista.PolyData":
+    """Triangulated surface at `elevation` (where X > 0), carrying `field`."""
+
     import pyvista as pv
 
-    directory = "vtp"
-    if os.path.exists(directory):
-        shutil.rmtree(directory)
-    os.mkdir(directory)
-
-    ftt = os.path.join(directory, "topg.vtp")
-
-    # Apply mask
     mask = state.X > 0
-    x = state.X[mask].numpy()
-    y = state.Y[mask].numpy()
-    z = state.topg[mask].numpy()
-
-    # Create point cloud
-    points = np.vstack((x, y, z)).T  # shape (n, 3)
+    points = np.stack(
+        [state.X[mask].numpy(), state.Y[mask].numpy(), elevation[mask].numpy()],
+        axis=1,
+    )
     cloud = pv.PolyData(points)
+    cloud[name] = field[mask].numpy()
+    return cloud.delaunay_2d()
 
-    # Optionally add 'topg' as scalar (z)
-    cloud["topg"] = z
 
-    surface = cloud.delaunay_2d()
-
-    # Save to VTP format
-    surface.save(ftt)
-
-    if "particles" in cfg.processes: 
-        directory = "trajectories"
-        if os.path.exists(directory):
-            shutil.rmtree(directory)
-        os.mkdir(directory)
-
-def run(cfg, state):
+def trajectories(state: State) -> "pyvista.PolyData":
+    """Particles as a point cloud, with all their attributes."""
 
     import pyvista as pv
 
-    directory = "vtp"
-
-    # Apply mask
-    mask = state.X > 0
-    x = state.X[mask].numpy()
-    y = state.Y[mask].numpy()
-    z = state.usurf[mask].numpy()
-
-    if state.saveresult:
-
-        if "velbar_mag" in cfg.outputs.write_vtp.vars_to_save:
-            state.velbar_mag = getmag(state.ubar, state.vbar)
-
-        if "velsurf_mag" in cfg.outputs.write_vtp.vars_to_save:
-            state.velsurf_mag = getmag(state.uvelsurf, state.vvelsurf)
-
-        if "velbase_mag" in cfg.outputs.write_vtp.vars_to_save:
-            state.velbase_mag = getmag(state.uvelbase, state.vvelbase)
-
-        for var in cfg.outputs.write_vtp.vars_to_save:
-
-            if hasattr(state, var): 
-
-                varfl = getattr(state, var)[mask].numpy()
-
-                ftt = os.path.join(
-                    directory,
-                    var + "-" + "{:06d}".format(int(state.t.numpy())) + ".vtp",
-                )
-
-                # Create point cloud
-                points = np.vstack((x, y, z)).T  # shape (n, 3)
-                cloud = pv.PolyData(points)
-
-                # Optionally add 'topg' as scalar (z)
-                cloud[var] =  varfl
-
-                surface = cloud.delaunay_2d()
-
-                # Save to VTP format
-                surface.save(ftt)
-
-        if "particles" in cfg.processes: 
-
-            filename = os.path.join(
-                "trajectories",
-                "traj-" + "{:06d}".format(int(state.t.numpy())) + ".vtp",
-            )
-
-            # Compute positions
-            x = state.particle["x"].numpy() + state.x[0].numpy()
-            y = state.particle["y"].numpy() + state.y[0].numpy()
-            z = state.particle["z"].numpy()
-
-            # Create point coordinates array
-            points = np.vstack((x, y, z)).T  # shape (n, 3)
-
-            # Create point data
-            data = {key: val.numpy() for key, val in state.particle.items()}
-
-            # Create the PyVista point cloud
-            cloud = pv.PolyData(points)
-
-            # Add attributes
-            for key, array in data.items():
-                cloud[key] = array
-
-            # Write to VTP file
-            cloud.save(filename)
+    x = state.particle["x"].numpy() + state.x[0].numpy()
+    y = state.particle["y"].numpy() + state.y[0].numpy()
+    cloud = pv.PolyData(np.stack([x, y, state.particle["z"].numpy()], axis=1))
+    for key, values in state.particle.items():
+        cloud[key] = values.numpy()
+    return cloud

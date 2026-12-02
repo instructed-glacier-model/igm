@@ -81,3 +81,34 @@ def test_keep_open_closes_when_run_stops_between_saves(tmp_path):
 
     assert state._write_ncdf_handle is None
     assert not handle.isopen()
+
+
+def test_a_config_without_keep_open_closes_after_each_save(tmp_path):
+    cfg = OmegaConf.create(
+        {
+            "processes": {},
+            "outputs": {
+                "write_ncdf": {
+                    "output_file": str(tmp_path / "output.nc"),
+                    "complevel": 0,
+                    "vars_to_save": ["thk"],
+                }
+            },
+        }
+    )
+    state = SimpleNamespace(
+        x=tf.constant([0.0, 1.0, 2.0]),
+        y=tf.constant([0.0, 1.0]),
+        t=tf.Variable(0.0),
+        thk=tf.Variable(tf.ones((2, 3))),
+        saveresult=True,
+        continue_run=True,
+    )
+    write_ncdf.initialize(cfg, state)
+    for t in (0.0, 1.0):
+        state.t.assign(t)
+        write_ncdf.run(cfg, state)
+        assert state._write_ncdf_handle is None
+
+    with Dataset(tmp_path / "output.nc") as nc:
+        np.testing.assert_allclose(nc.variables["time"][:], [0.0, 1.0])

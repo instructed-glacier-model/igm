@@ -1,44 +1,35 @@
 #!/usr/bin/env python3
 
-# Copyright (C) 2021-2025 IGM authors 
+# Copyright (C) 2021-2026 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
+"""Write fields to GeoTIFF files at each save, one per field: <name>-<year>.tif."""
+
 import numpy as np
-import os
-import tensorflow as tf
+import rasterio
+from omegaconf import DictConfig
+
+from igm.common.core import State
+from igm.outputs.local import write_geotiff
 
 
-def initialize(cfg, state):
+def initialize(cfg: DictConfig, state: State) -> None:
     pass
 
 
-def run(cfg, state):
-    import rasterio
+def run(cfg: DictConfig, state: State) -> None:
+    if not state.saveresult:
+        return
 
-    if state.saveresult:
-        for var in cfg.outputs.write_tif.vars_to_save:
-            file = var + "-" + str(int(state.t)).zfill(6) + ".tif"
-
-            if hasattr(state, "profile_tif_file"):
-                with rasterio.open(file, mode="w", **state.profile_tif_file) as src:
-                    src.write(np.flipud(getattr(state, var)), 1)
-            else:
-                xres = state.dx
-                yres = state.dx 
-                transform = rasterio.Affine.translation(
-                    state.x[0] - xres / 2, state.y[0] - yres / 2
-                ) * rasterio.Affine.scale(xres, yres)
-
-                with rasterio.open(
-                    file,
-                    mode="w",
-                    driver="GTiff",
-                    height=getattr(state, var).shape[0],
-                    width=getattr(state, var).shape[1],
-                    count=1,
-                    dtype=np.float32,
-                    transform=transform,
-                ) as src:
-                    src.write(getattr(state, var), 1)
-
-            del src
+    year = str(int(state.t)).zfill(6)
+    for name in cfg.outputs.write_tif.vars_to_save:
+        if not hasattr(state, name) or len(getattr(state, name).shape) != 2:
+            continue
+        path = f"{name}-{year}.tif"
+        field = getattr(state, name).numpy()
+        # Inputs from load_tif: same raster profile (crs, transform, dtype, nodata)
+        if hasattr(state, "profile_tif_file"):
+            with rasterio.open(path, "w", **state.profile_tif_file) as tif:
+                tif.write(np.flipud(field), 1)
+        else:
+            write_geotiff(path, field, state)
