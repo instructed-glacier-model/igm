@@ -1,37 +1,41 @@
 type:
   Type: string
   Units: dimless
-  Description: "Type of file to be loaded, can be netcdf or tif."
+  Description: "Type of input: 'netcdf' loads the file `filename`; 'tif' loads every GeoTIFF file (.tif or .tiff) of the data folder, each as the field named after its file. All the GeoTIFF files must share one grid."
 filename:
   Type: string
   Units: dimless
-  Description: "NetCDF input data file."
+  Description: "NetCDF input file, looked up in the data folder (core.folder_data)."
+time:
+  Type: float | null
+  Units: yr
+  Description: "Time record to load from a NetCDF file with a time dimension, such as the output of a previous run (a restart). When null, use processes.time.start if the time module is used, otherwise the first record. Only this record is read."
 coarsening:
   boundary:
     Type: string
     Units: dimless
-    Description: 'Method for coarsening the data from NetCDF file: skipping or cubic_spline.'
+    Description: "What to do when the grid size is not a multiple of `ratio`: 'trim' drops the cells left over, 'exact' raises an error, 'pad' averages them in a last, smaller block (whose centre is then off the regular grid)."
   ratio:
-    Type: float
+    Type: integer
     Units: dimless
-    Description: "Coarsen ratio."
+    Description: "Coarsening ratio, a whole number: each field is averaged over blocks of ratio x ratio cells. 1 keeps the input grid."
 crop:
   xmin:
     Type: float
     Units: m
-    Description: "X left coordinate for cropping the NetCDF data."
+    Description: "X left bound of the cropped grid; null leaves this side uncropped."
   xmax:
     Type: float
     Units: m
-    Description: "X right coordinate for cropping the NetCDF data."
+    Description: "X right bound of the cropped grid; null leaves this side uncropped."
   ymin:
     Type: float
     Units: m
-    Description: "Y bottom coordinate for cropping the NetCDF data."
+    Description: "Y bottom bound of the cropped grid; null leaves this side uncropped."
   ymax:
     Type: float
     Units: m
-    Description: "Y top coordinate for cropping the NetCDF data."
+    Description: "Y top bound of the cropped grid; null leaves this side uncropped."
 icemask:
   include:
     Type: boolean

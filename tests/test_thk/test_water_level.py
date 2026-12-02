@@ -11,11 +11,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 import tensorflow as tf
-import xarray as xr
 from omegaconf import OmegaConf
 
 from igm.inputs.complete_data import complete_data
-from igm.inputs.local import complete_data as complete_local_data
 from igm.processes.thk.masks import (
     WATER_LEVEL_NO_OCEAN,
     compute_grounded_mask,
@@ -62,29 +60,6 @@ def test_inputs_always_create_a_water_level(include, loaded, expected):
         state, water_level=OmegaConf.create({"include": include, "value": -2.0})
     )
     np.testing.assert_array_equal(state.water_level, np.full((2, 3), expected))
-
-
-@pytest.mark.parametrize(
-    "cfg, loaded, expected",
-    [
-        (
-            OmegaConf.create({"include": False, "value": 0.0}),
-            None,
-            WATER_LEVEL_NO_OCEAN,
-        ),
-        (OmegaConf.create({"include": True, "value": -2.0}), None, -2.0),
-        (OmegaConf.create({"include": True, "value": -2.0}), 7.0, 7.0),
-    ],
-)
-def test_local_inputs_always_create_a_water_level(cfg, loaded, expected):
-    ds = xr.Dataset(
-        {"topg": (("y", "x"), np.ones((2, 3)))},
-        coords={"x": [0.0, 1.0, 2.0], "y": [0.0, 1.0]},
-    )
-    if loaded is not None:
-        ds["water_level"] = (("y", "x"), np.full((2, 3), loaded))
-    ds = complete_local_data(ds, water_level=cfg)
-    np.testing.assert_array_equal(ds["water_level"].values, np.full((2, 3), expected))
 
 
 def test_no_ocean_keeps_a_sub_zero_bed_grounded_everywhere():

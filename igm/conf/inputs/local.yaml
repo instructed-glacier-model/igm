@@ -1,9 +1,10 @@
 local:
   type: netcdf
   filename: input.nc
+  time: null
   coarsening:
     boundary: trim
-    ratio: 1.0
+    ratio: 1
   crop:
     xmin: null
     xmax: null

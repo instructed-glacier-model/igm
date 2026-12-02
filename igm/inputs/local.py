@@ -1,147 +1,182 @@
-import xarray as xr
+#!/usr/bin/env python3
+
+# Copyright (C) 2021-2026 IGM authors
+# Published under the GNU GPL (Version 3), check at the LICENSE file
+
+"""Load the input fields from a NetCDF file or from a folder of GeoTIFF files."""
+
+from pathlib import Path
+from typing import Optional
+
 import numpy as np
+import rasterio
 import tensorflow as tf
+import xarray as xr
+from omegaconf import DictConfig, OmegaConf
 
-from igm.processes.thk.masks import WATER_LEVEL_NO_OCEAN
+from igm.common.core import State
 
+from .complete_data import complete_data
 from .include_icemask import include_icemask
 
+# Larger values are fill values that the input does not declare
+FILL_VALUE = 1.0e35
 
-def run(cfg, state):
 
-    if cfg.inputs.local.type == "netcdf":
-        filepath = state.original_cwd.joinpath(
-            cfg.core.folder_data, cfg.inputs.local.filename
-        )
-        with xr.open_dataset(filepath) as f:
-            ds = f.load()
+def run(cfg: DictConfig, state: State) -> None:
 
-        if "time" in ds.dims:
-            if hasattr(state, "logger"):
-                state.logger.info(
-                    f"Time dimension found. Selecting the first time step at {cfg.processes.time.start}"
-                )
-            ds = ds.sel(time=ds.time[ds.time == cfg.processes.time.start])
+    local_cfg = cfg.inputs.local
+    folder = state.original_cwd.joinpath(cfg.core.folder_data)
 
-    elif cfg.inputs.local.type == "tif" or cfg.inputs.local.type == "tiff":
-        import rioxarray
-        from pathlib import Path
-
-        # Base folder where the .tif files are stored
-        data_folder = Path(state.original_cwd.joinpath(cfg.core.folder_data))
-
-        # Find all .tif files in the folder
-        tif_files = list(data_folder.glob("*.tif"))
-        tif_files.extend(data_folder.glob("*.tiff"))
-
-        # Create dataset by reading each .tif and naming the variable after the file stem
-        ds = xr.Dataset(
-            {
-                tif.stem: rioxarray.open_rasterio(tif).squeeze("band")
-                for tif in tif_files
-            }
-        )
-
+    if local_cfg.type == "netcdf":
+        ds = open_netcdf(folder / local_cfg.filename, input_time(cfg))
+    elif local_cfg.type in ["tif", "tiff"]:
+        ds = open_geotiffs(folder)
     else:
-        raise ValueError(f"Unknown type {cfg.inputs.local.type}")
-
-    ds = ds.sortby(
-        ["x", "y"]
-    )  # Sort by x and y to ensure that the data is in the correct order
-
-    # Mask fill values (>1e35) -> NaN, but only on numeric variables. A dataset-wide
-    # `ds > 1e35` throws on non-numeric vars such as the CF grid-mapping dummy
-    # (e.g. `transverse_mercator`, dtype |S1), which carry projection metadata only.
-    num = [k for k, v in ds.data_vars.items() if np.issubdtype(v.dtype, np.number)]
-    ds[num] = xr.where(ds[num] > 1.0e35, np.nan, ds[num])
-
-    crop = np.any(list(dict(cfg.inputs.local.crop).values()))
-    if crop:
-        if hasattr(state, "logger"):
-            state.logger.info("Cropping dataset")
-        ds = ds.sel(
-            x=slice(cfg.inputs.local.crop.xmin, cfg.inputs.local.crop.xmax),
-            y=slice(cfg.inputs.local.crop.ymin, cfg.inputs.local.crop.ymax),
+        raise ValueError(
+            f"inputs.local.type: unknown type '{local_cfg.type}', "
+            "use 'netcdf' or 'tif'."
         )
 
-    if cfg.inputs.local.coarsening.ratio > 1:
-        if hasattr(state, "logger"):
-            state.logger.info("Coarsening dataset")
-        ds = ds.coarsen(
-            x=cfg.inputs.local.coarsening.ratio,
-            y=cfg.inputs.local.coarsening.ratio,
-            boundary=cfg.inputs.local.coarsening.boundary,
-        ).mean()
+    pyproj_srs = ds.attrs.get("pyproj_srs")
 
-    # Interpolating needed?
-    # ds_test = ds.interp(x=2, method="linear")
+    ds = regular_grid(ds)
+    ds = mask_fill_values(ds)
+    ds = crop(ds, local_cfg.crop)
+    ds = coarsen(ds, local_cfg.coarsening)
 
-    # Example on how to convert units with xarray! 'data' is an xarray dataset...
-    # x = data.Geopotential_height_isobaric.metpy.x.metpy.convert_units('meter').values
+    # Tensors, not variables: processes rebind input fields, they never assign them
+    for name, field in ds.data_vars.items():
+        if field.ndim > 0 and is_numeric(field):
+            setattr(state, name, tf.constant(field.values.astype("float32")))
+    state.x = tf.constant(ds.x.values.astype("float32"))
+    state.y = tf.constant(ds.y.values.astype("float32"))
 
-    ds = complete_data(ds, water_level=cfg.inputs.local.water_level)
+    if pyproj_srs is not None:
+        state.pyproj_srs = str(pyproj_srs)
 
-    for variable, array in ds.data_vars.items():
-        if (array.ndim > 0) | (variable in ["dx", "dy"]):
-            setattr(state, variable, tf.Variable(np.squeeze(array).astype("float32")))
+    if hasattr(state, "logger"):
+        state.logger.info(f"inputs.local: {ds.sizes['y']} x {ds.sizes['x']} grid")
 
-    for coord, array in ds.coords.items():
-        setattr(state, coord, tf.constant(array.astype("float32")))
+    complete_data(state, water_level=local_cfg.water_level)
 
-    # This is to be used to forward meta data to the output
-    state.ds_meta_only = xr.Dataset(attrs=ds.attrs)
-
-    # dt = xr.DataTree(name="root", dataset=ds)
-
-    if cfg.inputs.local.icemask.include:
+    if local_cfg.icemask.include:
         include_icemask(
             state,
-            mask_shapefile=state.original_cwd.joinpath(
-                cfg.core.folder_data, cfg.inputs.local.icemask.shapefile
-            ),
-            mask_invert=cfg.inputs.local.icemask.invert,
+            mask_shapefile=folder / local_cfg.icemask.shapefile,
+            mask_invert=local_cfg.icemask.invert,
         )
 
 
-def complete_data(ds: xr.Dataset, water_level=None) -> xr.Dataset:
-    """Post-process an xarray Dataset loaded from NetCDF or TIFFs.
+def input_time(cfg: DictConfig) -> Optional[float]:
+    """Time to load: inputs.local.time, else processes.time.start, else None."""
 
-    ``water_level`` is an optional sub-config with fields ``include`` and
-    ``value``. Unless ``water_level`` is already a variable of ``ds``, a
-    uniform 2D DataArray is added: ``value`` when ``include`` is True,
-    otherwise the "no ocean" level (see ``igm.processes.thk.masks``).
-    It then flows to ``state.water_level`` alongside topg, thk, etc.
-    """
+    time = OmegaConf.select(cfg, "inputs.local.time")
+    if time is None:
+        time = OmegaConf.select(cfg, "processes.time.start")
 
-    # ? Are units automatically included in some of these or not? I think no...
-    X, Y = np.meshgrid(ds.x, ds.y)
+    return time
 
-    ds["dx"] = abs(ds.x.data[1] - ds.x.data[0])
-    ds["dy"] = abs(ds.y.data[1] - ds.y.data[0])
-    ds["X"] = xr.DataArray(X, dims=["y", "x"])
-    ds["Y"] = xr.DataArray(Y, dims=["y", "x"])
-    ds["dX"] = xr.DataArray(np.ones_like(X) * ds.dx.values, dims=["y", "x"])
-    ds["dY"] = xr.DataArray(np.ones_like(Y) * ds.dy.values, dims=["y", "x"])
 
-    if "thk" not in ds.data_vars:
-        ds["thk"] = xr.DataArray(np.zeros_like(X), dims=["y", "x"])
+def open_netcdf(path: Path, time: Optional[float]) -> xr.Dataset:
+    """The NetCDF file `path`, reading only `time` (None: the first) if it has times."""
 
-    topg_exists = "topg" in ds.data_vars
-    usurf_exists = "usurf" in ds.data_vars
-    if not topg_exists and not usurf_exists:
-        raise ValueError("Either 'topg' or 'usurf' must be present in the dataset.")
+    with xr.open_dataset(path, decode_times=False) as nc:
+        ds = nc
+        if "time" in nc.dims:
+            ds = nc.isel(time=time_index(nc.time.values, time, path))
+        return ds.load()
 
-    if "topg" not in ds.data_vars:
-        # ? Should we only add pixels that do not have a nan value?
-        ds["topg"] = ds["usurf"] - ds["thk"]
-    elif "usurf" not in ds.data_vars:
-        ds["usurf"] = ds["topg"] + ds["thk"]
 
-    # water_level: a uniform sea/lake level when requested, else "no ocean";
-    # a variable loaded from the input file is kept.
-    if "water_level" not in ds.data_vars:
-        include = water_level is not None and getattr(water_level, "include", False)
-        level = float(water_level.value) if include else WATER_LEVEL_NO_OCEAN
-        ds["water_level"] = xr.DataArray(np.ones_like(X) * level, dims=["y", "x"])
+def time_index(times: np.ndarray, time: Optional[float], path: Path) -> int:
+    """Index of `time` in `times`, up to single-precision rounding; 0 if None."""
+
+    if time is None:
+        return 0
+
+    index = int(np.argmin(np.abs(times - time)))
+    if not np.isclose(times[index], time, rtol=1.0e-6, atol=1.0e-6):
+        raise ValueError(
+            f"inputs.local: time {time} is not in {path}, whose times are "
+            f"{times.tolist()}."
+        )
+
+    return index
+
+
+def open_geotiffs(folder: Path) -> xr.Dataset:
+    """The GeoTIFF files of `folder`, each a field named after its file."""
+
+    paths = sorted(folder.glob("*.tif")) + sorted(folder.glob("*.tiff"))
+    if not paths:
+        raise FileNotFoundError(f"inputs.local: no GeoTIFF file in {folder}.")
+
+    with rasterio.open(paths[0]) as tif:
+        transform, shape, crs = tif.transform, tif.shape, tif.crs
+
+    fields = {}
+    for path in paths:
+        with rasterio.open(path) as tif:
+            same_cells = np.allclose(
+                tif.transform[:6], transform[:6], rtol=0.0, atol=1e-3 * abs(transform.a)
+            )
+            if not same_cells or tif.shape != shape or tif.crs != crs:
+                raise ValueError(
+                    f"inputs.local: {path.name} is not on the grid of "
+                    f"{paths[0].name}."
+                )
+            fields[path.stem] = (("y", "x"), tif.read(1))
+
+    # Cell centres
+    x = transform.c + (np.arange(shape[1]) + 0.5) * transform.a
+    y = transform.f + (np.arange(shape[0]) + 0.5) * transform.e
+
+    attrs = {}
+    if crs is not None:
+        attrs["pyproj_srs"] = crs.to_string()
+
+    return xr.Dataset(fields, coords={"x": x, "y": y}, attrs=attrs)
+
+
+def regular_grid(ds: xr.Dataset) -> xr.Dataset:
+    """Drop length-1 dimensions other than x and y (e.g. band), and sort x and y."""
+
+    extra = [
+        dim for dim, size in ds.sizes.items() if size == 1 and dim not in ("x", "y")
+    ]
+
+    return ds.squeeze(extra, drop=True).sortby(["x", "y"])
+
+
+def is_numeric(field: xr.DataArray) -> bool:
+    """Whether `field` holds numbers, unlike a CF grid-mapping variable (|S1)."""
+
+    return field.dtype.kind in "biuf"
+
+
+def mask_fill_values(ds: xr.Dataset) -> xr.Dataset:
+    """Turn undeclared fill values (> FILL_VALUE) of numeric fields into NaN."""
+
+    for name, field in list(ds.data_vars.items()):
+        if is_numeric(field):
+            ds[name] = field.where(field <= FILL_VALUE)
 
     return ds
+
+
+def crop(ds: xr.Dataset, bounds: DictConfig) -> xr.Dataset:
+    """Keep the grid within `bounds`; a null bound leaves its side open."""
+
+    return ds.sel(x=slice(bounds.xmin, bounds.xmax), y=slice(bounds.ymin, bounds.ymax))
+
+
+def coarsen(ds: xr.Dataset, coarsening: DictConfig) -> xr.Dataset:
+    """Average the fields over blocks of `ratio` x `ratio` cells."""
+
+    ratio = coarsening.ratio
+    if ratio <= 1:
+        return ds
+    if ratio != int(ratio):
+        raise ValueError(f"inputs.local.coarsening.ratio: {ratio} is not an integer.")
+
+    return ds.coarsen(x=int(ratio), y=int(ratio), boundary=coarsening.boundary).mean()
