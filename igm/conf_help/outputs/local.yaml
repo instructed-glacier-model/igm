@@ -1,7 +1,7 @@
 file_format_list:
   Type: list
   Units: dimless
-  Description: "List of file formats to be used for output, among 'netcdf', 'zarr' and 'tif' (e.g., ['netcdf','tif']). 'zarr' needs the optional `zarr` package and writes a Zarr store next to `output_file` (output.nc -> output.zarr)."
+  Description: "List of file formats to be used for output, among 'netcdf', 'zarr' and 'tif' (e.g., ['netcdf','tif']). 'zarr' needs the optional `zarr` package and writes a Zarr store next to `output_file` (output.nc -> output.zarr). 'tif' writes each 2D field of `vars_to_save` to its own GeoTIFF file per save, <name>-<time>.tif, in the projection of the input (pyproj_srs)."
 output_file:
   Type: string
   Units: dimless
@@ -25,11 +25,11 @@ significant_digits:
 vars_to_save:
   Type: list
   Units: dimless
-  Description: "List of variables to be recorded in the ncdf file. Any 2D or 3D state variable can be saved; see the full list at https://igm-model.org/latest/modules/variables/igm/"
+  Description: "List of variables to be recorded in the ncdf file. Any 2D or 3D state variable can be saved (names absent from the state are skipped); see the full list at https://igm-model.org/latest/modules/variables/igm/. Each variable gets the long_name and units of igm/common/variables/variables.yaml."
 write_ts:
   Type: boolean
   Units: dimless
-  Description: "Flag to write time series data."
+  Description: "Flag to write the time series of the ice volume and the glaciated area (ice thicker than 1 m) to `output_ts_file`."
 output_ts_file:
   Type: string
   Units: dimless

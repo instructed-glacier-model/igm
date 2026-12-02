@@ -1,13 +1,27 @@
+#!/usr/bin/env python3
+
+# Copyright (C) 2021-2026 IGM authors
+# Published under the GNU GPL (Version 3), check at the LICENSE file
+
+"""Save the state to NetCDF (appended in place), and optionally to Zarr and GeoTIFF."""
+
+import importlib.util
+import logging
 import os
 import shutil
-import warnings
+from typing import Iterable
 
 import numpy as np
-import tensorflow as tf
+import rasterio
 import xarray as xr
 from netCDF4 import Dataset
+from numpy.typing import ArrayLike
+from omegaconf import DictConfig
+from rasterio.transform import from_origin
 from xarray.conventions import encode_cf_variable
 
+from igm.common.core import State
+from igm.common.variables import netcdf_attributes
 from igm.utils.math.getmag import getmag
 from igm.utils.ncdf_dims import (
     vertical_dim_name,
@@ -15,296 +29,243 @@ from igm.utils.ncdf_dims import (
     vertical_size_reference,
 )
 
-# Lossless codecs for `compression`. Only zlib is built into every netCDF-C; the
-# others need its HDF5 filter plugins, both to write and to read the file. The
-# blosc codecs are left out: their HDF5 filter fails the write of any chunk it
-# cannot shrink, instead of storing it uncompressed.
+# The igm logger, as state.logger
+LOGGER = logging.getLogger("igm")
+
+# zlib is built into netCDF-C; zstd and bzip2 need its HDF5 filter plugins
 NETCDF_CODECS = ("zlib", "zstd", "bzip2")
 
+# Speeds computed at save time from their two horizontal components
+SPEEDS = {
+    "velbar_mag": ("ubar", "vbar"),
+    "velsurf_mag": ("uvelsurf", "vvelsurf"),
+    "velbase_mag": ("uvelbase", "vvelbase"),
+    "velsurfobs_mag": ("uvelsurfobs", "vvelsurfobs"),
+}
 
-def initialize(cfg, state):
-    state.var_info_ncdf_ex = {
-        "topg": ["Basal Topography", "m"],
-        "usurf": ["Surface Topography", "m"],
-        "thk": ["Ice Thickness", "m"],
-        "icemask": ["Ice mask", "NO UNIT"],
-        "smb": ["Surface Mass Balance", "m/y ice eq"],
-        "ubar": ["x depth-average velocity of ice", "m/y"],
-        "vbar": ["y depth-average velocity of ice", "m/y"],
-        "velbar_mag": ["Depth-average velocity magnitude of ice", "m/y"],
-        "uvelsurf": ["x surface velocity of ice", "m/y"],
-        "vvelsurf": ["y surface velocity of ice", "m/y"],
-        "wvelsurf": ["z surface velocity of ice", "m/y"],
-        "velsurf_mag": ["Surface velocity magnitude of ice", "m/y"],
-        "uvelbase": ["x basal velocity of ice", "m/y"],
-        "vvelbase": ["y basal velocity of ice", "m/y"],
-        "wvelbase": ["z basal velocity of ice", "m/y"],
-        "velbase_mag": ["Basal velocity magnitude of ice", "m/y"],
-        "divflux": ["Divergence of the ice flux", "m/y"],
-        "strflowctrl": ["arrhenius+1.0*slidingco", "MPa$^{-3}$ a$^{-1}$"],
-        "dtopgdt": ["Erosion rate", "m/y"],
-        "arrhenius": ["Arrhenius factor", "MPa$^{-3}$ a$^{-1}$"],
-        "slidingco": ["Reference basal shear stress (legacy stack)", "MPa"],
-        "tau_ref": ["Reference basal shear stress", "MPa"],
-        "meantemp": ["Mean annual surface temperatures", "°C"],
-        "meanprec": ["Mean annual precipitation", "Kg m^(-2) y^(-1)"],
-        "velsurfobs_mag": ["Obs. surf. speed of ice", "m/y"],
-        "weight_particles": ["weight_particles", "no"],
-        "T": ["Ice temperature", "K"],
-        "omega": ["Water content fraction", "1"],
-        "E": ["Ice enthalpy", "J kg-1"],
-        "E_pmp": ["Pressure melting point enthalpy", "J kg-1"],
-        "T_pmp": ["Pressure melting point temperature", "K"],
-        "T_pa": ["Pressure-adjusted temperature", "K"],
-        "T_pa_b": ["Pressure-adjusted temperature at bed", "K"],
-        "E_s": ["Surface enthalpy BC", "J kg-1"],
-        "T_s": ["Surface temperature", "K"],
-        "basal_melt_rate": ["Basal melt rate (enthalpy)", "m/y ice eq"],
-        "bmb": ["Basal Mass Balance", "m/y ice eq"],
-        "shelf_melt_rate": ["Sub-shelf melt rate", "m/y ice eq"],
-        "grounded_fraction": ["Grounded fraction of the cell", "1"],
-        "ocean_temp": ["Ocean temperature at the ice base", "°C"],
-        "ocean_salinity": ["Ocean salinity at the ice base", "g/kg"],
-        "ocean_thermal_forcing": ["Ocean thermal forcing", "K"],
-        "pico_box": ["PICO box number", "1"],
-        "grounding_line_depth": ["Grounding-line depth of the plume", "m"],
-    }
-
-    state.var_info_ncdf_ts = {}
-    state.var_info_ncdf_ts["vol"] = ["Ice volume", "km^3"]
-    state.var_info_ncdf_ts["area"] = ["Glaciated area", "km^2"]
-
-    # NetCDF files written so far (path -> encoding and open handle), and Zarr stores
-    state.local_netcdf_files = {}
-    state.local_zarr_stores = set()
-
-    check_compression(cfg)
-
-    if "zarr" in cfg.outputs.local.file_format_list:
-        try:
-            import zarr  # noqa: F401
-        except ImportError as e:
-            raise ImportError(
-                "outputs.local: the 'zarr' format needs the optional `zarr` package "
-                "(pip install zarr)."
-            ) from e
+# Coordinates: the state variable that describes each one, and its CF axis
+COORDINATES = {"x": ("x", "X"), "y": ("y", "Y"), "time": ("t", "T")}
 
 
-def run(cfg, state):
+def initialize(cfg: DictConfig, state: State) -> None:
+    local_cfg = cfg.outputs.local
+    formats = local_cfg.file_format_list
 
-    if not state.saveresult:
-        if not getattr(state, "continue_run", False):
-            close_files(state)
-        return
+    check_compression(local_cfg)
 
-    # Prepare any derived quantities
-    if "velbar_mag" in cfg.outputs.local.vars_to_save:
-        state.velbar_mag = getmag(state.ubar, state.vbar)
+    state.local_files = {}
+    if "netcdf" in formats:
+        state.local_files["netcdf"] = NetCDFFile(local_cfg.output_file, local_cfg)
+    if "zarr" in formats:
+        state.local_files["zarr"] = ZarrStore(zarr_path(local_cfg.output_file))
+    if local_cfg.write_ts:
+        state.local_files["ts"] = NetCDFFile(local_cfg.output_ts_file, local_cfg)
 
-    if "velsurf_mag" in cfg.outputs.local.vars_to_save:
-        state.velsurf_mag = getmag(state.uvelsurf, state.vvelsurf)
 
-    if "velbase_mag" in cfg.outputs.local.vars_to_save:
-        state.velbase_mag = getmag(state.uvelbase, state.vvelbase)
-
-    file_format_list = cfg.outputs.local.file_format_list
-
-    # One xr.Dataset per save, shared by every format written from it
-    if "netcdf" in file_format_list or "zarr" in file_format_list:
-        ds = dataset_ex(cfg, state)
-
-        if "netcdf" in file_format_list:
-            write_netcdf(cfg, state, ds, cfg.outputs.local.output_file)
-
-        if "zarr" in file_format_list:
-            write_zarr(state, ds, zarr_path(cfg.outputs.local.output_file))
-
-    if "tif" in file_format_list:
-        write_tif(cfg, state)
-
-    if cfg.outputs.local.write_ts:
-        write_netcdf(cfg, state, dataset_ts(state), cfg.outputs.local.output_ts_file)
+def run(cfg: DictConfig, state: State) -> None:
+    if state.saveresult:
+        save(cfg, state)
 
     if not getattr(state, "continue_run", False):
         close_files(state)
 
 
-#############################################
+def save(cfg: DictConfig, state: State) -> None:
+    local_cfg = cfg.outputs.local
+    files = state.local_files
+
+    if hasattr(state, "logger"):
+        state.logger.info(f"outputs.local: save at t = {current_time(state)}")
+
+    compute_speeds(state, local_cfg.vars_to_save)
+
+    if "netcdf" in files or "zarr" in files:
+        ds = fields_dataset(cfg, state)
+        if "netcdf" in files:
+            files["netcdf"].write(ds)
+        if "zarr" in files:
+            files["zarr"].write(ds)
+
+    if "tif" in local_cfg.file_format_list:
+        write_tif(state, local_cfg.vars_to_save)
+
+    if "ts" in files:
+        files["ts"].write(time_series_dataset(state))
 
 
-def write_tif(cfg, state):
-
-    var_list = cfg.outputs.local.vars_to_save
-
-    for var in var_list:
-        if not hasattr(state, var):
-            continue
-
-        var_data = getattr(state, var).numpy()
-        file_name = (
-            f"{var}-{str(getattr(state, 't', tf.constant(0)).numpy()).zfill(6)}.tif"
-        )
-
-        data_array = xr.DataArray(
-            var_data,
-            dims=("y", "x"),
-            coords={"y": state.y.numpy(), "x": state.x.numpy()},
-        )
-
-        if "crs" in cfg.outputs.local:
-            data_array.rio.write_crs(cfg.outputs.local.crs, inplace=True)
-
-        data_array.rio.to_raster(file_name)
+def close_files(state: State) -> None:
+    for file in state.local_files.values():
+        file.close()
 
 
-#####################################
+def compute_speeds(state: State, names: Iterable[str]) -> None:
+    """Compute the speeds of SPEEDS among `names`, if their components exist."""
+
+    for name in names:
+        name = State.canonical_name(name)
+        if name in SPEEDS:
+            u, v = SPEEDS[name]
+            if hasattr(state, u) and hasattr(state, v):
+                setattr(state, name, getmag(getattr(state, u), getattr(state, v)))
 
 
-def dataset_ex(cfg, state):
+def ice_volume_and_area(state: State) -> tuple[np.float32, np.float32]:
+    """Ice volume (km3, Href included) and glaciated area (km2, thk > 1 m)."""
+
+    cell_area = state.dx**2
+    vol = np.sum(state.thk + getattr(state, "Href", 0.0)) * cell_area / 10**9
+    area = np.sum(state.thk > 1) * cell_area / 10**6
+
+    return np.float32(vol), np.float32(area)
+
+
+def current_time(state: State) -> np.floating:
+    """Time of the save: state.t, or 0 when no module evolves the time."""
+
+    if hasattr(state, "t"):
+        return state.t.numpy()
+
+    return np.float32(0.0)
+
+
+def coordinate(name: str, values: ArrayLike) -> tuple[str, ArrayLike, dict]:
+    """The coordinate `name`, described as its state variable, with its CF axis."""
+
+    variable, axis = COORDINATES[name]
+    return (name, values, {**netcdf_attributes(variable), "axis": axis})
+
+
+def fields_dataset(cfg: DictConfig, state: State) -> xr.Dataset:
     """The fields of `vars_to_save` at the current time, as a one-step xr.Dataset."""
 
     nz_ref = vertical_size_reference(cfg)
 
     data_vars = {}
-    for var in cfg.outputs.local.vars_to_save:
-        if not hasattr(state, var):
+    for name in cfg.outputs.local.vars_to_save:
+        if not hasattr(state, name):
             continue
-        arr = getattr(state, var).numpy()
-        if arr.ndim == 2:
+        field = getattr(state, name).numpy()
+        if field.ndim == 2:
             dims = ("y", "x")
-        elif arr.ndim == 3:
-            dims = (vertical_dim_name(arr.shape[0], nz_ref), "y", "x")
+        elif field.ndim == 3:
+            dims = (vertical_dim_name(field.shape[0], nz_ref), "y", "x")
         else:
             raise ValueError(
-                f"Cannot write '{var}' to NetCDF: expected a 2-D (y, x) or 3-D "
-                f"(z, y, x) field, got shape {arr.shape}."
+                f"outputs.local: cannot save '{name}', of shape {field.shape}: only "
+                "2-D (y, x) and 3-D (z, y, x) fields can be saved."
             )
-        attrs = {}
-        if var in state.var_info_ncdf_ex:
-            attrs["long_name"], attrs["units"] = state.var_info_ncdf_ex[var]
-        # an xr.Variable rather than a DataArray: the same dataset, built 2-3x faster
-        data_vars[var] = xr.Variable(("time",) + dims, arr[np.newaxis], attrs)
+        # xr.Variable, not DataArray: the same dataset, built 2-3x faster
+        data_vars[name] = xr.Variable(
+            ("time",) + dims, field[np.newaxis], netcdf_attributes(name)
+        )
 
     coords = {
-        "x": ("x", state.x.numpy(), {"units": "m", "long_name": "x", "axis": "X"}),
-        "y": ("y", state.y.numpy(), {"units": "m", "long_name": "y", "axis": "Y"}),
-        "time": (
-            "time",
-            [getattr(state, "t", tf.constant(0)).numpy()],
-            {"units": "yr", "long_name": "time", "axis": "T"},
-        ),
+        "x": coordinate("x", state.x.numpy()),
+        "y": coordinate("y", state.y.numpy()),
+        "time": coordinate("time", [current_time(state)]),
     }
 
     if nz_ref is not None:
         coords["z"] = ("z", np.arange(nz_ref))
 
-    # One coordinate per vertical dimension actually present in the data. A run may
-    # carry several: iceflow and enthalpy use independent vertical grids, so fields
-    # on the enthalpy grid get their own dimension rather than being forced onto
-    # `z` (which would make xarray reject the whole dataset over conflicting sizes).
-    for name, size in vertical_dims_in_use(data_vars).items():
-        coords[name] = (name, np.arange(size))
+    # Iceflow and enthalpy have independent vertical grids, each its own dimension
+    for dim, size in vertical_dims_in_use(data_vars).items():
+        coords[dim] = (dim, np.arange(size))
 
     return xr.Dataset(
-        data_vars=data_vars,
-        coords=coords,
-        attrs={"pyproj_srs": getattr(state, "pyproj_srs", "")},
+        data_vars, coords, attrs={"pyproj_srs": getattr(state, "pyproj_srs", "")}
     )
 
 
-def dataset_ts(state):
+def time_series_dataset(state: State) -> xr.Dataset:
     """Ice volume and glaciated area at the current time, as a one-step xr.Dataset."""
 
-    # A calving front keeps the ice of its partial cells in Href.
-    vol = np.sum(state.thk + getattr(state, "Href", 0.0)) * (state.dx**2) / 10**9
-    area = np.sum(state.thk > 1) * (state.dx**2) / 10**6
-
-    def attrs(var):
-        long_name, units = state.var_info_ncdf_ts[var]
-        return {"long_name": long_name, "units": units}
+    vol, area = ice_volume_and_area(state)
 
     return xr.Dataset(
         {
-            "time": (
-                "time",
-                [getattr(state, "t", tf.constant(0)).numpy()],
-                {"units": "yr", "long_name": "time"},
-            ),
-            "vol": ("time", [vol], attrs("vol")),
-            "area": ("time", [area], attrs("area")),
+            "vol": ("time", [vol], netcdf_attributes("vol")),
+            "area": ("time", [area], netcdf_attributes("area")),
         },
-        attrs={
-            "vol_long_name": state.var_info_ncdf_ts["vol"][0],
-            "vol_units": state.var_info_ncdf_ts["vol"][1],
-            "area_long_name": state.var_info_ncdf_ts["area"][0],
-            "area_units": state.var_info_ncdf_ts["area"][1],
-        },
+        coords={"time": coordinate("time", [current_time(state)])},
     )
 
 
-#########################################################
+class NetCDFFile:
+    """A NetCDF file that xarray creates and netCDF4 appends to, one save at a time.
 
-
-def write_netcdf(cfg, state, ds, file_path):
-    """Write one save, `ds` (a single time step), to the NetCDF file `file_path`.
-
-    xarray writes the first save, which fixes the layout of the file: coordinates,
-    attributes and encoding, with `time` unlimited. xarray cannot append along a
-    dimension of an existing NetCDF file (`to_netcdf(mode="a")` overwrites the
-    variables instead), so each later save is still CF-encoded by xarray, and
-    netCDF4, the library under xarray's netcdf4 engine, only writes it at the next
-    time index. A save therefore never reads back what the file already holds: its
-    cost in time and memory does not grow with the length of the run.
+    xarray cannot append along a dimension, so later saves are CF-encoded by xarray
+    and written by netCDF4 at the next time index, without reading the file back.
     """
 
-    entry = state.local_netcdf_files.get(file_path)
+    def __init__(self, path: str, local_cfg: DictConfig) -> None:
+        self.path = path
+        self.local_cfg = local_cfg
+        self.created = False
+        self.encoding = None
+        self.handle = None
 
-    if entry is None:
-        if hasattr(state, "logger"):
-            state.logger.info(f"Creating new NetCDF file {file_path} with xarray")
+    def write(self, ds: xr.Dataset) -> None:
+        if self.created:
+            self.append(ds)
+        else:
+            self.create(ds)
 
-        encoding = netcdf_encoding(cfg, ds)
-        ds.to_netcdf(file_path, mode="w", unlimited_dims=["time"], encoding=encoding)
-        entry = {"encoding": encoding, "handle": None}
-        state.local_netcdf_files[file_path] = entry
+    def create(self, ds: xr.Dataset) -> None:
+        self.encoding = netcdf_encoding(self.local_cfg, ds)
+        ds.to_netcdf(
+            self.path, mode="w", unlimited_dims=["time"], encoding=self.encoding
+        )
+        self.created = True
 
-        # Holding the file from the first save on keeps another program from
-        # opening it for reading first and so blocking the next append.
-        if cfg.outputs.local.keep_open:
+        # Held from the start, so that no reader can open it first and block appends
+        if self.local_cfg.keep_open:
             try:
-                entry["handle"] = open_for_append(file_path)
+                self.handle = open_for_append(self.path)
             except OSError:
-                pass  # retried at the next save
-        return
+                pass
 
-    if hasattr(state, "logger"):
-        state.logger.info(
-            f"Appending to NetCDF file {file_path} at iteration {state.it}"
+    def append(self, ds: xr.Dataset) -> None:
+        nc = self.handle
+        if nc is None:
+            try:
+                nc = open_for_append(self.path)
+            except OSError:
+                # HDF5 refuses to write to a file that another program reads
+                self.append_to_copy(ds)
+                return
+
+        append_slice(nc, ds, self.encoding, self.path)
+
+        if self.local_cfg.keep_open:
+            nc.sync()
+            self.handle = nc
+        else:
+            nc.close()
+
+    def append_to_copy(self, ds: xr.Dataset) -> None:
+        """Append `ds` to a copy of the file, put in place of the one held open."""
+
+        LOGGER.warning(
+            f"outputs.local: {self.path} is open in another program, so this save "
+            "is appended to a copy that replaces it."
         )
 
-    nc = entry["handle"]
-    if nc is None:
-        try:
-            nc = open_for_append(file_path)
-        except OSError:
-            # HDF5 refuses to open a file for writing while another program (a
-            # viewer, a notebook) holds it open for reading.
-            append_to_copy(state, ds, file_path, entry["encoding"])
-            return
-
-    append_slice(nc, ds, entry["encoding"], file_path)
-
-    if cfg.outputs.local.keep_open:
-        nc.sync()  # flush each save: a crash loses at most the one in progress
-        entry["handle"] = nc
-    else:
+        tmp_path = f"{self.path}.tmp"
+        shutil.copyfile(self.path, tmp_path)
+        nc = open_for_append(tmp_path)
+        append_slice(nc, ds, self.encoding, self.path)
         nc.close()
+        os.replace(tmp_path, self.path)
+
+    def close(self) -> None:
+        if self.handle is not None:
+            self.handle.close()
+            self.handle = None
 
 
-def netcdf_encoding(cfg, ds):
-    """One chunk per save, so each append writes (and compresses) only its slice."""
-
-    local_cfg = cfg.outputs.local
+def netcdf_encoding(local_cfg: DictConfig, ds: xr.Dataset) -> dict[str, dict]:
+    """One chunk per save, so that each append writes and compresses only its slice."""
 
     compression = {}
     if local_cfg.complevel > 0:
@@ -319,17 +280,15 @@ def netcdf_encoding(cfg, ds):
         if "time" not in var.dims or var.ndim < 2:
             continue
         encoding[name] = {"chunksizes": (1,) + var.shape[1:], **compression}
-        # netCDF-C quantizes on every write, appends included
         if local_cfg.significant_digits is not None and var.dtype.kind == "f":
             encoding[name]["significant_digits"] = local_cfg.significant_digits
 
     return encoding
 
 
-def check_compression(cfg):
+def check_compression(local_cfg: DictConfig) -> None:
     """Fail at startup, not at the first save, if netCDF-C lacks the chosen codec."""
 
-    local_cfg = cfg.outputs.local
     if local_cfg.complevel <= 0 or local_cfg.compression == "zlib":
         return
 
@@ -349,15 +308,13 @@ def check_compression(cfg):
         )
 
 
-def open_for_append(file_path):
-
+def open_for_append(file_path: str) -> Dataset:
     nc = Dataset(file_path, "a")
 
-    # Values arrive CF-encoded by xarray already: netCDF4 must not scale or mask them.
+    # Values arrive CF-encoded by xarray
     nc.set_auto_maskandscale(False)
 
-    # Each chunk holds one save and is written once, so caching it would only cost
-    # memory: netCDF-C reserves up to 64 MB per variable while a file stays open.
+    # Each chunk is written once: caching it would only cost memory
     for var in nc.variables.values():
         if "time" in var.dimensions and var.ndim > 1:
             var.set_var_chunk_cache(size=0)
@@ -365,15 +322,17 @@ def open_for_append(file_path):
     return nc
 
 
-def append_slice(nc, ds, encoding, file_path):
-    """Write the variables of `ds` that depend on time at the next index of `nc`."""
+def append_slice(
+    nc: Dataset, ds: xr.Dataset, encoding: dict[str, dict], file_path: str
+) -> None:
+    """Write the time-dependent variables of `ds` at the next time index of `nc`."""
 
     d = nc.dimensions["time"].size
     for name, var in ds.variables.items():
         if "time" not in var.dims:
             continue
         if name not in nc.variables:
-            warnings.warn(
+            LOGGER.warning(
                 f"outputs.local: '{name}' did not exist at the first save to "
                 f"{file_path}, so it is not saved."
             )
@@ -383,65 +342,81 @@ def append_slice(nc, ds, encoding, file_path):
         nc.variables[name][d, ...] = encode_cf_variable(var, name=name).values[0]
 
 
-def append_to_copy(state, ds, file_path, encoding):
-    """Append `ds` to a copy of `file_path`, then put the copy in its place.
-
-    For when another program holds the file open. The copy streams through the disk,
-    never through memory; the other program keeps reading the file it opened, and
-    later saves append in place again (to the copy, which nothing holds open).
-    """
-
-    if hasattr(state, "logger"):
-        state.logger.warning(
-            f"{file_path} is open in another program: appending to a copy instead"
-        )
-
-    tmp_path = f"{file_path}.tmp"
-    shutil.copyfile(file_path, tmp_path)
-    nc = open_for_append(tmp_path)
-    append_slice(nc, ds, encoding, file_path)
-    nc.close()
-    os.replace(tmp_path, file_path)
-
-
-def zarr_path(output_file):
-    """The Zarr store is written next to the NetCDF file: output.nc -> output.zarr."""
+def zarr_path(output_file: str) -> str:
+    """The Zarr store next to the NetCDF file: output.nc -> output.zarr."""
 
     return os.path.splitext(output_file)[0] + ".zarr"
 
 
-def write_zarr(state, ds, store):
-    """Write one save, `ds`, to the Zarr store `store`, which xarray can append to.
+class ZarrStore:
+    """A Zarr store appended to at each save, its metadata consolidated at the end."""
 
-    Metadata is consolidated once, at the end of the run (`close_files`): doing it at
-    every save rescans the whole store, which makes each save slower than the last.
-    """
+    def __init__(self, path: str) -> None:
+        if importlib.util.find_spec("zarr") is None:
+            raise ImportError(
+                "outputs.local: the 'zarr' format needs the optional `zarr` package "
+                "(pip install zarr)."
+            )
 
-    if store not in state.local_zarr_stores:
-        encoding = {
-            name: {"chunks": (1,) + var.shape[1:]}
-            for name, var in ds.data_vars.items()
-            if "time" in var.dims
-        }
-        ds.to_zarr(store, mode="w", encoding=encoding, consolidated=False)
-        state.local_zarr_stores.add(store)
-    else:
-        static = [name for name, var in ds.variables.items() if "time" not in var.dims]
-        ds.drop_vars(static).to_zarr(
-            store, mode="a", append_dim="time", consolidated=False
+        self.path = path
+        self.created = False
+
+    def write(self, ds: xr.Dataset) -> None:
+        if self.created:
+            static = [
+                name for name, var in ds.variables.items() if "time" not in var.dims
+            ]
+            ds.drop_vars(static).to_zarr(
+                self.path, mode="a", append_dim="time", consolidated=False
+            )
+        else:
+            encoding = {
+                name: {"chunks": (1,) + var.shape[1:]}
+                for name, var in ds.data_vars.items()
+                if "time" in var.dims
+            }
+            ds.to_zarr(self.path, mode="w", encoding=encoding, consolidated=False)
+            self.created = True
+
+    def close(self) -> None:
+        if self.created:
+            import zarr
+
+            zarr.consolidate_metadata(self.path)
+
+
+def write_tif(state: State, names: Iterable[str]) -> None:
+    """Write each 2-D field of `names` to its own GeoTIFF file, <name>-<time>.tif."""
+
+    time = str(current_time(state)).zfill(6)
+    for name in names:
+        if hasattr(state, name) and len(getattr(state, name).shape) == 2:
+            write_geotiff(f"{name}-{time}.tif", getattr(state, name).numpy(), state)
+
+
+def write_geotiff(path: str, field: np.ndarray, state: State) -> None:
+    """Write the 2-D `field` on the state grid as a north-up GeoTIFF file."""
+
+    if field.ndim != 2:
+        raise ValueError(
+            f"cannot write a field of shape {field.shape} to {path}: GeoTIFF files "
+            "hold 2-D (y, x) fields only."
         )
 
+    x = state.x.numpy()
+    y = state.y.numpy()
+    dx = x[1] - x[0]
+    dy = y[1] - y[0]
 
-def close_files(state):
-    """End of the run: close NetCDF files kept open, consolidate Zarr metadata."""
-
-    for entry in state.local_netcdf_files.values():
-        if entry["handle"] is not None:
-            entry["handle"].close()
-            entry["handle"] = None
-
-    if state.local_zarr_stores:
-        import zarr
-
-        for store in state.local_zarr_stores:
-            zarr.consolidate_metadata(store)
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        height=field.shape[0],
+        width=field.shape[1],
+        count=1,
+        dtype=field.dtype,
+        crs=getattr(state, "pyproj_srs", "") or None,
+        transform=from_origin(x[0] - dx / 2, y[-1] + dy / 2, dx, dy),
+    ) as tif:
+        tif.write(np.flipud(field), 1)

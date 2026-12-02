@@ -94,7 +94,7 @@ _COLORSCALE_OVERRIDES = {"thkobs": "Blues", "divflux": "RdBu"}
 # Fallback (long_name, units) for variables that carry no long_name/units
 # netCDF attributes of their own — data-assimilation outputs (optimize.nc,
 # geology-optimized.nc) write plain arrays with no attrs at all. Sourced
-# from igm/outputs/local.py's var_info_ncdf_ex and the sliding-law physics
+# from igm/common/variables/variables.yaml and the sliding-law physics
 # code (igm/processes/iceflow/energy/components/sliding/laws/_power_law.py),
 # which document tau_ref/slidingco as a basal shear stress in MPa.
 _KNOWN_UNITS = {

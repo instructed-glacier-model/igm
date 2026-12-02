@@ -5,11 +5,10 @@
 
 """Shared setup for the tests of the local output module."""
 
-from types import SimpleNamespace
-
 import tensorflow as tf
 from omegaconf import OmegaConf
 
+from igm.common import State
 from igm.outputs import local
 
 
@@ -33,17 +32,16 @@ def initialize_output(tmp_path, **local_cfg):
             },
         }
     )
-    state = SimpleNamespace(
-        x=tf.constant([0.0, 100.0, 200.0]),
-        y=tf.constant([0.0, 100.0]),
-        dx=100.0,
-        t=tf.Variable(0.0),
-        thk=tf.Variable(tf.ones((2, 3))),
-        # 5 layers, unlike the 2 of iceflow: written on its own vertical dimension
-        T=tf.Variable(tf.fill((5, 2, 3), 260.0)),
-        saveresult=True,
-        continue_run=True,
-    )
+    state = State()
+    state.x = tf.constant([0.0, 100.0, 200.0])
+    state.y = tf.constant([0.0, 100.0])
+    state.dx = 100.0
+    state.t = tf.Variable(0.0)
+    state.thk = tf.Variable(tf.ones((2, 3)))
+    # 5 layers, unlike the 2 of iceflow: written on its own vertical dimension
+    state.T = tf.Variable(tf.fill((5, 2, 3), 260.0))
+    state.saveresult = True
+    state.continue_run = True
     local.initialize(cfg, state)
     return cfg, state
 

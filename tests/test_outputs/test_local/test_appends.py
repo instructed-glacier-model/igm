@@ -18,6 +18,8 @@ from igm.outputs import local
 
 from .helpers import initialize_output, save
 
+OUTPUT_FILES = ("output.nc", "output_ts.nc")
+
 
 @pytest.mark.parametrize("keep_open", [False, True])
 def test_saves_are_appended_in_place(tmp_path, keep_open):
@@ -26,13 +28,13 @@ def test_saves_are_appended_in_place(tmp_path, keep_open):
     for t in (0.0, 1.0, 2.0):
         save(cfg, state, t, last=t == 2.0)
 
-    assert all(f["handle"] is None for f in state.local_netcdf_files.values())
+    assert all(file.handle is None for file in state.local_files.values())
 
     with xr.open_dataset(tmp_path / "output.nc") as ds:
         assert ds.encoding["unlimited_dims"] == {"time"}
         np.testing.assert_allclose(ds.time, [0.0, 1.0, 2.0])
         np.testing.assert_allclose(ds.thk[:, 0, 0], [1.0, 2.0, 3.0])
-        assert ds.thk.attrs == {"long_name": "Ice Thickness", "units": "m"}
+        assert ds.thk.attrs == {"long_name": "Ice thickness", "units": "m"}
         assert ds.T.dims == ("time", "z5", "y", "x")
         assert ds.sizes["z"] == 2
         assert ds.x.attrs["units"] == "m" and ds.time.attrs["units"] == "yr"
@@ -40,21 +42,22 @@ def test_saves_are_appended_in_place(tmp_path, keep_open):
     with xr.open_dataset(tmp_path / "output_ts.nc") as ts:
         np.testing.assert_allclose(ts.vol, [6e-5, 12e-5, 18e-5], rtol=1e-6)
         np.testing.assert_allclose(ts.area, [0.0, 0.06, 0.06], rtol=1e-6)
-        assert ts.vol.attrs["units"] == "km^3"
+        assert ts.vol.attrs == {"long_name": "Ice volume", "units": "km3"}
 
 
 def test_append_matches_a_single_xarray_write(tmp_path):
     # Appended saves must hold exactly what xarray writes from the whole series at
     # once, including encodings such as packing, NaN as missing value, compression.
     cfg, state = initialize_output(tmp_path, complevel=1, write_ts=False)
+    file = state.local_files["netcdf"]
     snapshots = []
     for t in (0.0, 1.0, 2.0):
         state.t.assign(t)
         state.thk.assign(tf.fill((2, 3), t + 1.0))
         state.thk[0, 0].assign(np.nan)
-        snapshots.append(local.dataset_ex(cfg, state))
-        local.write_netcdf(cfg, state, snapshots[-1], str(tmp_path / "output.nc"))
-    local.close_files(state)
+        snapshots.append(local.fields_dataset(cfg, state))
+        file.write(snapshots[-1])
+    file.close()
 
     expected = xr.concat(snapshots, dim="time")
     with xr.open_dataset(tmp_path / "output.nc") as ds:
@@ -96,3 +99,24 @@ def test_save_while_another_program_holds_the_file_open(tmp_path):
     with xr.open_dataset(tmp_path / "output.nc") as ds:
         np.testing.assert_allclose(ds.time, [0.0, 1.0, 2.0])
         np.testing.assert_allclose(ds.thk[:, 0, 0], [1.0, 2.0, 3.0])
+
+
+def test_saves_never_read_the_file_back(tmp_path, monkeypatch):
+    # Before f58aab0f, each save read the whole file back with xarray and wrote it
+    # anew, so that every save was slower than the last one.
+    cfg, state = initialize_output(tmp_path)
+    save(cfg, state, 0.0)
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("a save read an output file back or rewrote it")
+
+    with monkeypatch.context() as patch:
+        for name in ("open_dataset", "load_dataset", "open_mfdataset"):
+            patch.setattr(xr, name, forbidden)
+        patch.setattr(xr.Dataset, "to_netcdf", forbidden)
+        for t in (1.0, 2.0, 3.0):
+            save(cfg, state, t, last=t == 3.0)
+
+    for name in OUTPUT_FILES:
+        with xr.open_dataset(tmp_path / name) as ds:
+            np.testing.assert_allclose(ds.time, [0.0, 1.0, 2.0, 3.0])
