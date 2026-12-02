@@ -8,29 +8,15 @@ from igm.utils.math.gaussian_filter_tf import gaussian_filter_tf
 
 
 def minmod(a: tf.Tensor, b: tf.Tensor) -> tf.Tensor:
-    same_sign = a * b > 0.0
-    return tf.where(
-        (tf.abs(a) < tf.abs(b)) & same_sign,
-        a,
-        tf.where(
-            (tf.abs(a) > tf.abs(b)) & same_sign,
-            b,
-            tf.zeros_like(a),
-        ),
-    )
+    """The smaller of a and b in magnitude if they have the same sign, else 0."""
+    magnitude = tf.minimum(tf.abs(a), tf.abs(b))
+    return tf.where(a * b > 0.0, tf.sign(a) * magnitude, tf.zeros_like(a))
 
 
 def maxmod(a: tf.Tensor, b: tf.Tensor) -> tf.Tensor:
-    same_sign = a * b > 0.0
-    return tf.where(
-        (tf.abs(a) < tf.abs(b)) & same_sign,
-        b,
-        tf.where(
-            (tf.abs(a) > tf.abs(b)) & same_sign,
-            a,
-            tf.zeros_like(a),
-        ),
-    )
+    """The larger of a and b in magnitude if they have the same sign, else 0."""
+    magnitude = tf.maximum(tf.abs(a), tf.abs(b))
+    return tf.where(a * b > 0.0, tf.sign(a) * magnitude, tf.zeros_like(a))
 
 
 def _pad_x_two(
