@@ -23,7 +23,7 @@ solver:
 thermal:
   T_min:
     Type: float
-    Description: "Minimum temperature bound for enthalpy solver."
+    Description: "Lower bound of the ice temperature, a guard against numerical undershoots. Colder ice, including the prescribed surface, is warmed to it, so keep it below any surface temperature."
     Units: K
   T_pmp_ref:
     Type: float
