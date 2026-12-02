@@ -16,13 +16,13 @@ from omegaconf import OmegaConf
 
 from igm.inputs.complete_data import complete_data
 from igm.inputs.local import complete_data as complete_local_data
-from igm.processes.thk.rigid_body import remove_rigid_body_modes
-from igm.processes.thk.surfaces import update_surfaces
 from igm.processes.thk.masks import (
     WATER_LEVEL_NO_OCEAN,
     compute_grounded_mask,
     no_ocean_like,
 )
+from igm.processes.thk.rigid_body import remove_rigid_body_modes
+from igm.processes.thk.surfaces import update_surfaces
 
 RHO_RATIO = 1028.0 / 910.0
 CFG = OmegaConf.create({"processes": {"thk": {"ratio_density": 910.0 / 1028.0}}})

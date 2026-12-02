@@ -1,4 +1,3 @@
-
 import numpy as np
 import os, glob
 import tensorflow as tf
@@ -6,16 +5,17 @@ import tensorflow as tf
 from .complete_data import complete_data
 
 from .include_icemask import include_icemask
-    
+
+
 def run(cfg, state):
     import rasterio
 
     filepath = state.original_cwd.joinpath(cfg.core.folder_data)
 
     files = glob.glob(os.path.join(filepath, "*.tif"))
-    
+
     print(files)
-    
+
     for file in files:
         var = os.path.split(file)[-1].split(".")[0]
         if os.path.exists(file):
@@ -23,8 +23,12 @@ def run(cfg, state):
             with rasterio.open(file) as src:
                 vars()[var] = np.flipud(src.read(1))
                 height, width = vars()[var].shape
-                x = np.array(rasterio.transform.xy(src.transform, 0, np.arange(width))[0]) 
-                y = np.array(rasterio.transform.xy(src.transform, np.arange(height), 0)[1])
+                x = np.array(
+                    rasterio.transform.xy(src.transform, 0, np.arange(width))[0]
+                )
+                y = np.array(
+                    rasterio.transform.xy(src.transform, np.arange(height), 0)[1]
+                )
                 y = y[::-1]
             del src
 
@@ -70,4 +74,12 @@ def run(cfg, state):
     complete_data(state)
 
     if cfg.inputs.load_tif.icemask_include:
-        include_icemask(state, mask_shapefile=os.path.join(state.original_cwd, cfg.core.folder_data, cfg.inputs.load_tif.icemask_shapefile), mask_invert=cfg.inputs.load_tif.icemask_invert)
+        include_icemask(
+            state,
+            mask_shapefile=os.path.join(
+                state.original_cwd,
+                cfg.core.folder_data,
+                cfg.inputs.load_tif.icemask_shapefile,
+            ),
+            mask_invert=cfg.inputs.load_tif.icemask_invert,
+        )

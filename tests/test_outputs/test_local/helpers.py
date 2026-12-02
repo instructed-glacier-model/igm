@@ -7,8 +7,8 @@
 
 from types import SimpleNamespace
 
-from omegaconf import OmegaConf
 import tensorflow as tf
+from omegaconf import OmegaConf
 
 from igm.outputs import local
 

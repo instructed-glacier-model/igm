@@ -9,12 +9,14 @@ from .complete_data import complete_data
 
 from .include_icemask import include_icemask
 
+
 def run(cfg, state):
     if hasattr(state, "logger"):
         state.logger.info("LOAD NCDF file")
 
-    filepath = os.path.join(state.original_cwd,cfg.core.folder_data, \
-                            cfg.inputs.load_ncdf.input_file)
+    filepath = os.path.join(
+        state.original_cwd, cfg.core.folder_data, cfg.inputs.load_ncdf.input_file
+    )
 
     nc = Dataset(filepath, "r")
 
@@ -27,9 +29,7 @@ def run(cfg, state):
     # load any field contained in the ncdf file, replace missing entries by nan
 
     if "time" in nc.variables:
-        TIME = np.atleast_1d(
-            np.squeeze(nc.variables["time"]).astype("float32")
-        )
+        TIME = np.atleast_1d(np.squeeze(nc.variables["time"]).astype("float32"))
         requested_time = cfg.inputs.load_ncdf.time
         if requested_time is None:
             time_cfg = getattr(cfg.processes, "time", None)
@@ -52,14 +52,12 @@ def run(cfg, state):
             else:
                 vars()[var] = np.squeeze(nc.variables[var]).astype("float32")
 
-
-
     # coarsen if requested
     if cfg.inputs.load_ncdf.coarsen > 1:
         xx = x[:: cfg.inputs.load_ncdf.coarsen]
         yy = y[:: cfg.inputs.load_ncdf.coarsen]
-         
-        if cfg.inputs.load_ncdf.method_coarsen == "skipping":            
+
+        if cfg.inputs.load_ncdf.method_coarsen == "skipping":
             for var in nc.variables:
                 if (not var in ["x", "y"]) & (vars()[var].ndim == 2):
                     vars()[var] = vars()[var][
@@ -68,21 +66,23 @@ def run(cfg, state):
         elif cfg.inputs.load_ncdf.method_coarsen == "cubic_spline":
             for var in nc.variables:
                 if (not var in ["x", "y"]) & (vars()[var].ndim == 2):
-                                    
+
                     interp_spline = RectBivariateSpline(y, x, vars()[var])
                     vars()[var] = interp_spline(yy, xx)
         x = xx
         y = yy
 
-
-
     # crop if requested
     if cfg.inputs.load_ncdf.crop:
         i0 = max(0, int((cfg.inputs.load_ncdf.xmin - x[0]) / (x[1] - x[0])))
-        i1 = min(int((cfg.inputs.load_ncdf.xmax - x[0]) / (x[1] - x[0])), x.shape[0] - 1)
+        i1 = min(
+            int((cfg.inputs.load_ncdf.xmax - x[0]) / (x[1] - x[0])), x.shape[0] - 1
+        )
         i1 = max(i0 + 1, i1)
         j0 = max(0, int((cfg.inputs.load_ncdf.ymin - y[0]) / (y[1] - y[0])))
-        j1 = min(int((cfg.inputs.load_ncdf.ymax - y[0]) / (y[1] - y[0])), y.shape[0] - 1)
+        j1 = min(
+            int((cfg.inputs.load_ncdf.ymax - y[0]) / (y[1] - y[0])), y.shape[0] - 1
+        )
         j1 = max(j0 + 1, j1)
         #        i0,i1 = int((cfg.inputs.load_ncdf.xmin-x[0])/(x[1]-x[0])),int((cfg.inputs.load_ncdf.xmax-x[0])/(x[1]-x[0]))
         #        j0,j1 = int((cfg.inputs.load_ncdf.ymin-y[0])/(y[1]-y[0])),int((cfg.inputs.load_ncdf.ymax-y[0])/(y[1]-y[0]))
@@ -98,11 +98,23 @@ def run(cfg, state):
             if var in ["x", "y"]:
                 setattr(state, var, tf.constant(vars()[var].astype("float32")))
             else:
-                setattr(state, var, tf.Variable(vars()[var].astype("float32"), trainable=False))
+                setattr(
+                    state,
+                    var,
+                    tf.Variable(vars()[var].astype("float32"), trainable=False),
+                )
 
     nc.close()
 
     complete_data(state, water_level=cfg.inputs.load_ncdf.water_level)
 
     if cfg.inputs.load_ncdf.icemask_include:
-        include_icemask(state, mask_shapefile=os.path.join(state.original_cwd, cfg.core.folder_data, cfg.inputs.load_ncdf.icemask_shapefile), mask_invert=cfg.inputs.load_ncdf.icemask_invert)
+        include_icemask(
+            state,
+            mask_shapefile=os.path.join(
+                state.original_cwd,
+                cfg.core.folder_data,
+                cfg.inputs.load_ncdf.icemask_shapefile,
+            ),
+            mask_invert=cfg.inputs.load_ncdf.icemask_invert,
+        )

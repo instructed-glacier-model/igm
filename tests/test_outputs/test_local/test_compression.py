@@ -5,10 +5,10 @@
 
 """NetCDF compression options: lossless codecs and lossy quantization."""
 
-from netCDF4 import Dataset
 import numpy as np
 import pytest
 import xarray as xr
+from netCDF4 import Dataset
 
 from .helpers import initialize_output, save
 

@@ -7,10 +7,10 @@
 
 from types import SimpleNamespace
 
-from netCDF4 import Dataset
 import numpy as np
-from omegaconf import OmegaConf
 import tensorflow as tf
+from netCDF4 import Dataset
+from omegaconf import OmegaConf
 
 from igm.outputs import write_ncdf
 
@@ -68,9 +68,7 @@ def test_keep_open_reuses_handle_and_closes_after_final_save(tmp_path):
 
     with Dataset(output_file) as nc:
         np.testing.assert_allclose(nc.variables["time"][:], [0.0, 1.0, 2.0])
-        np.testing.assert_allclose(
-            nc.variables["thk"][:, 0, 0], [1.0, 2.0, 3.0]
-        )
+        np.testing.assert_allclose(nc.variables["thk"][:, 0, 0], [1.0, 2.0, 3.0])
 
 
 def test_keep_open_closes_when_run_stops_between_saves(tmp_path):
