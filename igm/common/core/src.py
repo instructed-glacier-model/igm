@@ -44,3 +44,8 @@ class State:
         no changes.
         """
         cls._aliases.update(mapping)
+
+    @classmethod
+    def canonical_name(cls, name: str) -> str:
+        """The canonical name behind `name`: itself unless it is an alias."""
+        return cls._aliases.get(name, name)

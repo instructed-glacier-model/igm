@@ -1,0 +1,390 @@
+# IGM state variables, by canonical name, in the conf_help format.
+#
+# The NetCDF outputs write Description as `long_name` and Units (converted to
+# UDUNITS) as `units`. The documentation renders one table per Module, with
+# Shape. Keep Description short: it labels the plots of the saved fields.
+
+t:
+  Module: time
+  Shape: ()
+  Units: yr
+  Description: "Time"
+dt:
+  Module: time
+  Shape: ()
+  Units: yr
+  Description: "Time step"
+
+x:
+  Module: inputs
+  Shape: (nx,)
+  Units: m
+  Description: "x coordinate"
+y:
+  Module: inputs
+  Shape: (ny,)
+  Units: m
+  Description: "y coordinate"
+dX:
+  Module: inputs
+  Shape: (ny, nx)
+  Units: m
+  Description: "Grid spacing"
+topg:
+  Module: inputs
+  Shape: (ny, nx)
+  Units: m
+  Description: "Bedrock topography"
+icemask:
+  Module: inputs
+  Shape: (ny, nx)
+  Units: dimless
+  Description: "Ice mask restricting the SMB to the glacierized area"
+water_level:
+  Module: inputs
+  Shape: (ny, nx)
+  Units: m
+  Description: "Water (sea or lake) level"
+
+thk:
+  Module: thk
+  Shape: (ny, nx)
+  Units: m
+  Description: "Ice thickness"
+usurf:
+  Module: thk
+  Shape: (ny, nx)
+  Units: m
+  Description: "Ice surface elevation"
+lsurf:
+  Module: thk
+  Shape: (ny, nx)
+  Units: m
+  Description: "Ice lower surface elevation"
+divflux:
+  Module: thk
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Divergence of the ice flux"
+Href:
+  Module: thk
+  Shape: (ny, nx)
+  Units: m
+  Description: "Ice volume per unit area in the partial cells of the calving front"
+psi:
+  Module: thk
+  Shape: (ny, nx)
+  Units: m
+  Description: "Level-set function of the calving front"
+ice_area_fraction:
+  Module: thk
+  Shape: (ny, nx)
+  Units: dimless
+  Description: "Fill fraction of the cells at the calving front"
+calved_thk:
+  Module: thk
+  Shape: (ny, nx)
+  Units: m
+  Description: "Cumulative calved ice thickness"
+
+U:
+  Module: iceflow
+  Shape: (nz, ny, nx)
+  Units: m yr^{-1}
+  Description: "Horizontal x-velocity"
+V:
+  Module: iceflow
+  Shape: (nz, ny, nx)
+  Units: m yr^{-1}
+  Description: "Horizontal y-velocity"
+W:
+  Module: iceflow
+  Shape: (nz, ny, nx)
+  Units: m yr^{-1}
+  Description: "Vertical velocity"
+ubar:
+  Module: iceflow
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Depth-averaged x-velocity"
+vbar:
+  Module: iceflow
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Depth-averaged y-velocity"
+velbar_mag:
+  Module: iceflow
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Depth-averaged velocity magnitude"
+uvelsurf:
+  Module: iceflow
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Surface x-velocity"
+vvelsurf:
+  Module: iceflow
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Surface y-velocity"
+wvelsurf:
+  Module: iceflow
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Surface vertical velocity"
+velsurf_mag:
+  Module: iceflow
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Surface velocity magnitude"
+uvelbase:
+  Module: iceflow
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Basal x-velocity"
+vvelbase:
+  Module: iceflow
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Basal y-velocity"
+wvelbase:
+  Module: iceflow
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Basal vertical velocity"
+velbase_mag:
+  Module: iceflow
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Basal velocity magnitude"
+arrhenius:
+  Module: iceflow
+  Shape: (ny, nx) or (nz, ny, nx)
+  Units: MPa^{-n} yr^{-1}
+  Description: "Arrhenius factor of the ice rheology"
+tau_ref:
+  Module: iceflow
+  Shape: (ny, nx)
+  Units: MPa
+  Description: "Reference basal shear stress"
+slidingco:
+  Module: iceflow
+  Shape: (ny, nx)
+  Units: MPa
+  Description: "Basal shear stress at 1 m/yr (legacy friction field)"
+
+smb:
+  Module: smb
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Surface mass balance (ice equivalent)"
+
+air_temp:
+  Module: climate
+  Shape: (12, ny, nx)
+  Units: °C
+  Description: "Monthly air temperature"
+air_temp_sd:
+  Module: climate
+  Shape: (12, ny, nx)
+  Units: °C
+  Description: "Monthly standard deviation of the daily air temperature"
+precipitation:
+  Module: climate
+  Shape: (12, ny, nx)
+  Units: kg m^{-2} yr^{-1}
+  Description: "Monthly precipitation (water equivalent)"
+meantemp:
+  Module: climate
+  Shape: (ny, nx)
+  Units: °C
+  Description: "Mean annual air temperature"
+meanprec:
+  Module: climate
+  Shape: (ny, nx)
+  Units: kg m^{-2} yr^{-1}
+  Description: "Mean annual precipitation (water equivalent)"
+
+E:
+  Module: enthalpy
+  Shape: (nz, ny, nx)
+  Units: J kg^{-1}
+  Description: "Ice enthalpy"
+T:
+  Module: enthalpy
+  Shape: (nz, ny, nx)
+  Units: K
+  Description: "Ice temperature"
+omega:
+  Module: enthalpy
+  Shape: (nz, ny, nx)
+  Units: dimless
+  Description: "Water content"
+E_pmp:
+  Module: enthalpy
+  Shape: (nz, ny, nx)
+  Units: J kg^{-1}
+  Description: "Enthalpy at the pressure melting point"
+T_pmp:
+  Module: enthalpy
+  Shape: (nz, ny, nx)
+  Units: K
+  Description: "Pressure melting point temperature"
+T_pa:
+  Module: enthalpy
+  Shape: (nz, ny, nx)
+  Units: K
+  Description: "Pressure-adjusted temperature"
+T_pa_b:
+  Module: enthalpy
+  Shape: (ny, nx)
+  Units: K
+  Description: "Pressure-adjusted temperature at the bed"
+E_s:
+  Module: enthalpy
+  Shape: (ny, nx)
+  Units: J kg^{-1}
+  Description: "Surface enthalpy"
+T_s:
+  Module: enthalpy
+  Shape: (ny, nx)
+  Units: K
+  Description: "Ice surface temperature"
+basal_melt_rate:
+  Module: enthalpy
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Basal melt rate (ice equivalent)"
+basal_heat_flux:
+  Module: enthalpy
+  Shape: (ny, nx)
+  Units: W m^{-2}
+  Description: "Geothermal heat flux"
+
+ocean_temp:
+  Module: ocean
+  Shape: (ny, nx)
+  Units: °C
+  Description: "Ocean potential temperature at the ice base"
+ocean_salinity:
+  Module: ocean
+  Shape: (ny, nx)
+  Units: g kg^{-1}
+  Description: "Ocean salinity at the ice base"
+ocean_thermal_forcing:
+  Module: ocean
+  Shape: (ny, nx)
+  Units: K
+  Description: "Ocean thermal forcing at the ice base"
+
+bmb:
+  Module: bmb
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Basal mass balance (ice equivalent, positive for a gain)"
+shelf_melt_rate:
+  Module: bmb
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Sub-shelf melt rate (positive for melt)"
+grounded_fraction:
+  Module: bmb
+  Shape: (ny, nx)
+  Units: dimless
+  Description: "Grounded fraction of the cell"
+pico_box:
+  Module: bmb
+  Shape: (ny, nx)
+  Units: dimless
+  Description: "PICO box number"
+grounding_line_depth:
+  Module: bmb
+  Shape: (ny, nx)
+  Units: m
+  Description: "Grounding-line depth of the plume"
+
+calving_rate:
+  Module: calving_rate
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Calving rate at the ice front"
+frontal_melt_rate:
+  Module: calving_rate
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Frontal melt rate at the ice front"
+
+effective_pressure:
+  Module: subglacial_hydrology
+  Shape: (ny, nx)
+  Units: MPa
+  Description: "Effective pressure at the bed"
+h_water_till:
+  Module: subglacial_hydrology
+  Shape: (ny, nx)
+  Units: m
+  Description: "Till water layer thickness"
+
+thkobs:
+  Module: oggm_shop
+  Shape: (ny, nx)
+  Units: m
+  Description: "Observed ice thickness"
+usurfobs:
+  Module: oggm_shop
+  Shape: (ny, nx)
+  Units: m
+  Description: "Observed ice surface elevation"
+uvelsurfobs:
+  Module: oggm_shop
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Observed surface x-velocity"
+vvelsurfobs:
+  Module: oggm_shop
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Observed surface y-velocity"
+velsurfobs_mag:
+  Module: oggm_shop
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Observed surface velocity magnitude"
+icemaskobs:
+  Module: oggm_shop
+  Shape: (ny, nx)
+  Units: dimless
+  Description: "Observed ice mask"
+dhdt:
+  Module: oggm_shop
+  Shape: (ny, nx)
+  Units: m yr^{-1}
+  Description: "Observed ice thickness change"
+
+flow_accumulation:
+  Module: flow_accumulation
+  Shape: (ny, nx)
+  Units: dimless
+  Description: "Upstream accumulated flow (number of cells)"
+phi:
+  Module: flow_accumulation
+  Shape: (ny, nx)
+  Units: m
+  Description: "Hydraulic head"
+
+weight_particles:
+  Module: particles
+  Shape: (ny, nx)
+  Units: dimless
+  Description: "Sum of the particle weights per cell"
+
+vol:
+  Module: outputs
+  Shape: ()
+  Units: km^{3}
+  Description: "Ice volume"
+area:
+  Module: outputs
+  Shape: ()
+  Units: km^{2}
+  Description: "Glaciated area"
