@@ -3,21 +3,20 @@
 # Copyright (C) 2021-2025 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
-from typing import Callable, Tuple
+from typing import Tuple
 
 import tensorflow as tf
 from omegaconf import DictConfig
 
-from .vertical import VerticalDiscr
+from .vertical import Basis, VerticalDiscr
 
 
 class SSADiscr(VerticalDiscr):
     """Shallow Shelf Approximation (SSA) vertical discretization (single layer)."""
 
-    def _compute_discr(
-        self, cfg: DictConfig
-    ) -> Tuple[Callable[[tf.Tensor], tf.Tensor], ...]:
-        """Compute SSA discretization matrices. Returns basis functions."""
+    def _compute_discr(self, cfg: DictConfig) -> Tuple[Basis, Basis]:
+        """Compute SSA discretization matrices. Returns the basis function and its
+        antiderivative."""
 
         cfg_numerics = cfg.processes.iceflow.numerics
 
@@ -39,5 +38,6 @@ class SSADiscr(VerticalDiscr):
         self.V_const = tf.constant([1.0], dtype=self.dtype)
 
         basis_fct = (lambda z: tf.ones_like(z),)
+        basis_fct_int = (lambda z: z,)
 
-        return basis_fct
+        return basis_fct, basis_fct_int

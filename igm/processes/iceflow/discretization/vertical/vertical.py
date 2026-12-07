@@ -13,6 +13,9 @@ from igm.utils.math.precision import normalize_precision
 
 from .enthalpy import VerticalDiscrEnthalpy, compute_discr_enthalpy
 
+# Basis = (φ_0, …, φ_{Ndof-1}), where φ_i: ζ → value
+Basis = Tuple[Callable[[tf.Tensor], tf.Tensor], ...]
+
 
 class VerticalDiscr(ABC):
     """
@@ -96,17 +99,18 @@ class VerticalDiscr(ABC):
         """Initialize vertical discretization."""
         precision = cfg.processes.iceflow.numerics.precision
         self.dtype = normalize_precision(precision)
-        basis_fct = self._compute_discr(cfg)
+        basis_fct, basis_fct_int = self._compute_discr(cfg)
         self.basis_fct = basis_fct  # kept to evaluate fields at arbitrary ζ (e.g. flux-form vertical velocity)
 
         if "enthalpy" in cfg.processes:
-            self.enthalpy = compute_discr_enthalpy(cfg, basis_fct, self.dtype)
+            self.enthalpy = compute_discr_enthalpy(
+                cfg, basis_fct, basis_fct_int, self.dtype
+            )
 
     @abstractmethod
-    def _compute_discr(
-        self, cfg: DictConfig
-    ) -> Tuple[Callable[[tf.Tensor], tf.Tensor], ...]:
-        """Compute discretization matrices. Returns basis functions."""
+    def _compute_discr(self, cfg: DictConfig) -> Tuple[Basis, Basis]:
+        """Compute discretization matrices. Returns the basis functions and their
+        antiderivatives from the bed, Φₙ(ζ) = ∫₀^ζ φₙ dζ'."""
         raise NotImplementedError(
             "❌ The discretization is not implemented in this class."
         )

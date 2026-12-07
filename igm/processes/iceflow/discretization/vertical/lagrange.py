@@ -3,6 +3,8 @@
 # Copyright (C) 2021-2025 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
+from typing import Tuple
+
 import tensorflow as tf
 from omegaconf import DictConfig
 
@@ -13,14 +15,15 @@ from .utils import (
     compute_zetas,
 )
 from .utils_lagrange import compute_basis, compute_basis_grad, compute_basis_int
-from .vertical import VerticalDiscr
+from .vertical import Basis, VerticalDiscr
 
 
 class LagrangeDiscr(VerticalDiscr):
     """Lagrange vertical discretization (P1 hat function)."""
 
-    def _compute_discr(self, cfg: DictConfig):
-        """Compute Lagrange discretization matrices. Returns basis functions."""
+    def _compute_discr(self, cfg: DictConfig) -> Tuple[Basis, Basis]:
+        """Compute Lagrange discretization matrices. Returns the basis functions and
+        their antiderivatives."""
         cfg_numerics = cfg.processes.iceflow.numerics
 
         Nz = cfg_numerics.Nz
@@ -57,4 +60,4 @@ class LagrangeDiscr(VerticalDiscr):
         self.V_corr_s = tf.cast(V_corr_s, self.dtype)
         self.V_const = tf.ones(Nz, dtype=self.dtype)
 
-        return tuple(basis_fct)
+        return tuple(basis_fct), tuple(basis_fct_int)

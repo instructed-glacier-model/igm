@@ -3,7 +3,7 @@
 # Copyright (C) 2021-2025 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
-from typing import Callable, Tuple
+from typing import Tuple
 
 import numpy as np
 import tensorflow as tf
@@ -16,16 +16,15 @@ from .utils import (
     compute_V_int_orthogonal,
 )
 from .utils_legendre import compute_basis, compute_basis_grad, compute_basis_int
-from .vertical import VerticalDiscr
+from .vertical import Basis, VerticalDiscr
 
 
 class LegendreDiscr(VerticalDiscr):
     """Legendre vertical discretization."""
 
-    def _compute_discr(
-        self, cfg: DictConfig
-    ) -> Tuple[Callable[[tf.Tensor], tf.Tensor], ...]:
-        """Compute Legendre discretization matrices. Returns basis functions."""
+    def _compute_discr(self, cfg: DictConfig) -> Tuple[Basis, Basis]:
+        """Compute Legendre discretization matrices. Returns the basis functions and
+        their antiderivatives."""
         cfg_numerics = cfg.processes.iceflow.numerics
 
         Nz = cfg_numerics.Nz
@@ -64,4 +63,4 @@ class LegendreDiscr(VerticalDiscr):
         self.V_corr_s = tf.cast(V_corr_s, self.dtype)
         self.V_const = tf.cast(V_const, self.dtype)
 
-        return basis_fct
+        return basis_fct, basis_fct_int

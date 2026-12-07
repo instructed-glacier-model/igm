@@ -3,7 +3,7 @@
 # Copyright (C) 2021-2025 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
-from typing import Callable, Tuple
+from typing import Tuple
 
 import tensorflow as tf
 from omegaconf import DictConfig
@@ -22,16 +22,15 @@ from .utils_molho import (
     phi_bed,
     phi_surf,
 )
-from .vertical import VerticalDiscr
+from .vertical import Basis, VerticalDiscr
 
 
 class MOLHODiscr(VerticalDiscr):
     """MOno-Layer Higher-Order (MOLHO) vertical discretization (two layers)."""
 
-    def _compute_discr(
-        self, cfg: DictConfig
-    ) -> Tuple[Callable[[tf.Tensor], tf.Tensor], ...]:
-        """Compute MOLHO discretization matrices. Returns basis functions."""
+    def _compute_discr(self, cfg: DictConfig) -> Tuple[Basis, Basis]:
+        """Compute MOLHO discretization matrices. Returns the basis functions and
+        their antiderivatives."""
 
         cfg_numerics = cfg.processes.iceflow.numerics
         cfg_physics = cfg.processes.iceflow.physics
@@ -80,4 +79,4 @@ class MOLHODiscr(VerticalDiscr):
         self.V_corr_s = tf.cast(V_corr_s, self.dtype)
         self.V_const = tf.ones(Nz, dtype=self.dtype)
 
-        return basis_fct
+        return basis_fct, basis_fct_int
