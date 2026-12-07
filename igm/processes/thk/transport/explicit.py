@@ -24,7 +24,6 @@ from igm.utils.grad.compute_divflux_slope_limiter import (
 )
 
 from ..domains import face_masks
-from ..sources import mass_balance
 
 SUPPORTED_BOUNDARY_MODES = ("dirichlet", "symmetric", "zero")
 SUPPORTS_ACTIVE_DOMAIN = True
@@ -135,7 +134,7 @@ def divergence(
 def update(cfg: DictConfig, state: State) -> None:
     """Advance ice thickness by one slope-limited forward-Euler step."""
     del cfg
-    source = mass_balance(state)
+    source = state.mass_balance
     state.divflux = divergence(state, state.thk, state.ubar, state.vbar)
 
     active_mask = getattr(state, "thk_active_mask", None)

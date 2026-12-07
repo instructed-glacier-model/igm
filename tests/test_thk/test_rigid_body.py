@@ -128,10 +128,12 @@ def test_thickness_update_runs_rigid_body_cleanup_only_when_enabled(monkeypatch)
     for enabled in (False, True):
         state = SimpleNamespace(
             it=0,
+            thk=tf.zeros((2, 2)),
             thk_components=SimpleNamespace(
                 domain_constraints=(),
                 pipeline=(),
                 front=None,
+                basal_mass_balance=False,
                 remove_rigid_body_modes=enabled,
                 rho_ratio=RHO_RATIO,
             ),

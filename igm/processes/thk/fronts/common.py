@@ -62,7 +62,6 @@ from igm.utils.math.neighbours import (
 )
 
 from ..masks import flotation_function, iceflow_node_mask
-from ..sources import mass_balance
 from ..transport import explicit
 
 #: Diagnostics published by every front method.
@@ -346,7 +345,9 @@ def transport(state: State, extension_steps: int = 2) -> Tuple[tf.Tensor, tf.Ten
     """Advance full cells and fill the partial-cell reservoir by one step.
 
     Returns the new full-cell thickness and reservoir ``(thk, Href)`` and sets
-    ``state.divflux``. The velocity is extended ``extension_steps`` rings
+    ``state.divflux``. ``state.mass_balance`` is the mass-balance tensor saved by
+    ``thk.update``, in m ice yr^-1 and with the thickness shape and dtype.
+    The velocity is extended ``extension_steps`` rings
     into the ocean; two are needed: orphan ice nodes (without an active Q1
     cell) take the velocity of their neighbours, and the ice-free cells next
     to them take theirs in turn, so that no face out of the ice carries half
@@ -364,7 +365,7 @@ def transport(state: State, extension_steps: int = 2) -> Tuple[tf.Tensor, tf.Ten
         tf.cast(state.usurf, dtype),
         tf.cast(state.ubar, dtype),
         tf.cast(state.vbar, dtype),
-        tf.cast(mass_balance(state), dtype),
+        state.mass_balance,
         tf.cast(state.ice_area_fraction, dtype),
         tf.cast(state.dt, dtype),
         tf.cast(state.dx, dtype),

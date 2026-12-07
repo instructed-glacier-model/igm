@@ -28,7 +28,6 @@ from typing import NamedTuple
 import tensorflow as tf
 
 from .. import boundary
-from ..sources import mass_balance
 
 _DEFAULT_MAX_DEFORMATION = 0.5
 _DEFAULT_MAX_SUBSTEPS = 128
@@ -422,7 +421,7 @@ def update(cfg, state):
     del cfg
 
     options = state.thk_components.transport_options
-    result = _solve_with_options(state, mass_balance(state), options)
+    result = _solve_with_options(state, state.mass_balance, options)
     state.thk = result.thickness
     state.divflux = result.divflux
     state.ffsl_substeps = result.substeps

@@ -17,6 +17,9 @@ methods do, through the explicit scheme's divergence), making that
 non-composability explicit instead of silently ignoring the selected
 transport scheme; ``after_transport`` means it runs right after the
 transport step.
+
+Before transport, ``thk_prev``, ``thk_active_mask_prev`` and ``mass_balance``
+retain its inputs on state. All transport backends use ``mass_balance``.
 """
 
 from dataclasses import dataclass, field
@@ -36,6 +39,7 @@ from .domains import (
 from .fronts import get_front
 from .fronts.common import DIAGNOSTICS
 from .rigid_body import remove_rigid_body_modes
+from .sources import mass_balance
 from .surfaces import get_density_ratio, update_surfaces, validate_density_ratio
 from .transport import get_transport
 
@@ -163,6 +167,7 @@ def _drop_front_fields(state: State) -> None:
 
 
 def initialize(cfg: DictConfig, state: State) -> None:
+    # Check required fields
     if not hasattr(state, "topg"):
         raise ValueError(
             "The 'thk' module requires an initial topography ('state.topg')."
@@ -172,53 +177,71 @@ def initialize(cfg: DictConfig, state: State) -> None:
             "The 'thk' module requires a water level ('state.water_level')."
         )
 
-    # Select and check everything before any component touches the state.
+    # Select and validate components
     validate_density_ratio(cfg)
     components = _select_components(cfg)
+
+    # Initialize state fields
     state.thk_components = components
+    state.thk_prev = None
+    state.mass_balance = None
+    state.thk_active_mask_prev = None
     if components.front is None:
         _drop_front_fields(state)
 
-    # The fronts read the ice-flow geometry (usurf), so it must be current.
+    # Initialize components with current geometry
     update_surfaces(cfg, state)
     for component in components.pipeline:
         component.initialize(cfg, state)
+
+    # Initialize active domain
     initialize_active_domain(cfg, state, components.domain_constraints)
 
+    # Remove rigid-body modes
     if components.remove_rigid_body_modes:
         remove_rigid_body_modes(
             state, components.rho_ratio, components.front is not None
         )
 
+    # Update surfaces
     update_surfaces(cfg, state)
 
 
 def update(cfg: DictConfig, state: State) -> None:
+    # Skip initialization iterations
     if state.it < 0:
         return
 
+    # Log without synchronizing tensors
     if hasattr(state, "logger"):
-        # Do not materialize state.t on the host: the implicit solve and the
-        # surrounding update can otherwise remain fully asynchronous.
         state.logger.info("Ice thickness equation")
 
+    # Update active domain before transport
     components = state.thk_components
-    # The active domain is refreshed on both sides of the update so that
-    # transport sees the mask implied by the current geometry, and the
-    # published mask matches the geometry the step produced.
-    if components.domain_constraints:
-        update_active_domain(cfg, state, components.domain_constraints)
-    for component in components.pipeline:
-        component.update(cfg, state)
     if components.domain_constraints:
         update_active_domain(cfg, state, components.domain_constraints)
 
+    # Save transport inputs
+    state.thk_prev = state.thk
+    state.thk_active_mask_prev = getattr(state, "thk_active_mask", None)
+    state.mass_balance = tf.cast(mass_balance(state), state.thk.dtype)
+
+    # Update components
+    for component in components.pipeline:
+        component.update(cfg, state)
+
+    # Update active domain after transport
+    if components.domain_constraints:
+        update_active_domain(cfg, state, components.domain_constraints)
+
+    # Remove rigid-body modes
     if components.remove_rigid_body_modes:
         front = components.front is not None
         removed = remove_rigid_body_modes(state, components.rho_ratio, front)
         if front:
             state.calved_thk = state.calved_thk + removed
 
+    # Update surfaces
     update_surfaces(cfg, state)
 
 

@@ -297,6 +297,15 @@ bit-identical to earlier versions. `bmb` counts only when the `bmb` process
 is active (`ThkComponents.basal_mass_balance`), so a `bmb` field read from an
 input file, e.g. an earlier IGM output, is never applied by mistake.
 
+`thk.update()` evaluates the source once per step and saves it as
+`state.mass_balance`, cast to the thickness dtype. It also saves the preceding
+thickness in `state.thk_prev` and active mask in `state.thk_active_mask_prev`.
+These tensor inputs remain valid when later processes replace their fields.
+They are reset at initialization and replaced each step. All callbacks keep
+`update(cfg, state)`; the backends read `state.mass_balance`. Ordinary source
+queries leave the saved inputs unchanged. No output defaults or restart
+metadata are added.
+
 The compiled kernels take this combined field as their `source` argument. The
 source enters exactly as the surface balance did before, masked outside an
 active domain; with a calving front, a partial cell takes it over its covered

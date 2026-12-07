@@ -22,7 +22,6 @@ import tensorflow as tf
 from igm.utils.math.tridiagonal import solve_tridiagonal_pcr
 
 from .. import boundary
-from ..sources import mass_balance
 
 SUPPORTED_BOUNDARY_MODES = ("zero", "symmetric")
 
@@ -162,7 +161,7 @@ def update(cfg, state):
     """Advance each row independently along x; ``state.vbar`` is not used."""
     del cfg
     result = _solve_with_options(
-        state, mass_balance(state), state.thk_components.transport_options
+        state, state.mass_balance, state.thk_components.transport_options
     )
     state.thk = result.thickness
     state.divflux = result.divflux

@@ -29,8 +29,6 @@ from typing import NamedTuple
 
 import tensorflow as tf
 
-from ..sources import mass_balance
-
 
 class ADIStepResult(NamedTuple):
     """Result of one Peaceman--Rachford step."""
@@ -193,7 +191,7 @@ def initialize(cfg, state):
 def update(cfg, state):
     """Advance thickness by one Peaceman--Rachford ADI step."""
 
-    result = solve(state, mass_balance(state))
+    result = solve(state, state.mass_balance)
     state.thk = result.thickness
     state.divflux = result.divflux
     state.thk_transport_divflux = result.transport_divflux

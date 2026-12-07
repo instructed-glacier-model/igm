@@ -30,7 +30,6 @@ import tensorflow as tf
 
 from .. import boundary
 from ..domains import face_masks
-from ..sources import mass_balance
 
 SUPPORTED_BOUNDARY_MODES = ("zero", "symmetric", "periodic")
 SUPPORTS_ACTIVE_DOMAIN = True
@@ -684,7 +683,7 @@ def update(cfg, state):
     """Advance thickness by one theta-method step."""
     del cfg
     options = state.thk_components.transport_options
-    result = _solve_with_options(state, mass_balance(state), options)
+    result = _solve_with_options(state, state.mass_balance, options)
     state.thk = result.thickness
     state.divflux = result.divflux
     state.thk_transport_divflux = result.transport_divflux
