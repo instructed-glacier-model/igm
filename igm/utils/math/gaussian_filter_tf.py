@@ -12,8 +12,9 @@ def gaussian_kernel(size: int, sigma: float):
 
 
 def gaussian_filter_tf(qx, sigma=1.0, kernel_size=5):
-    """Apply 2D Gaussian filter to qx using TensorFlow."""
-    qx = qx[tf.newaxis, :, :, tf.newaxis]  # shape (1, ny, nx, 1)
+    """Apply 2D Gaussian filter to qx, of shape (..., ny, nx), using TensorFlow."""
+    shape = tf.shape(qx)
+    images = tf.reshape(qx, tf.concat([[-1], shape[-2:], [1]], axis=0))
     kernel = tf.cast(gaussian_kernel(kernel_size, sigma), qx.dtype)
-    qx_smooth = tf.nn.conv2d(qx, kernel, strides=1, padding="SAME")
-    return qx_smooth[0, :, :, 0]  # shape (ny, nx)
+    qx_smooth = tf.nn.conv2d(images, kernel, strides=1, padding="SAME")
+    return tf.reshape(qx_smooth, shape)
