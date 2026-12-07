@@ -72,3 +72,49 @@ def test_advection_upwind(advection_grid, direction: str) -> None:
 
     # Result should be non-zero for non-uniform field with velocity
     assert np.abs(result.numpy()).max() > 0.0
+
+
+def test_padding_interface_respects_excluded_columns(advection_grid):
+    E = tf.cast(tf.reshape(tf.range(16), (1, 4, 4)), dtype) * 100.0
+    advection_grid["E"] = tf.broadcast_to(E, (3, 4, 4))
+    advection_grid["U"] = tf.ones((3, 4, 4), dtype) * 10.0
+    excluded = np.zeros((4, 4), bool)
+    excluded[1:3, 1:3] = True
+    rate = compute_advection_upwind(
+        **advection_grid, exclude_mask=tf.constant(excluded)
+    ).numpy()
+    np.testing.assert_array_equal(rate[:, excluded], 0.0)
+    assert np.max(np.abs(rate[:, ~excluded])) > 0.0
+
+
+def test_padding_interface_respects_x_only(advection_grid):
+    E = tf.cast(tf.reshape(tf.range(4), (1, 4, 1)), dtype) * 100.0
+    advection_grid["E"] = tf.broadcast_to(E, (3, 4, 4))
+    advection_grid["V"] = tf.ones((3, 4, 4), dtype) * 10.0
+    np.testing.assert_array_equal(
+        compute_advection_upwind(**advection_grid, x_only=True), 0.0
+    )
+
+
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_padding_interface_blocks_heat_across_inactive_faces(advection_grid, axis):
+    values = np.array([-50000.0, -50000.0, -70000.0, -70000.0], np.float32)
+    if axis == "x":
+        advection_grid["E"] = tf.constant(
+            np.broadcast_to(values[None, None], (3, 4, 4))
+        )
+        advection_grid["U"] = tf.ones((3, 4, 4), dtype) * 80.0
+        face_mask = np.ones((4, 5), bool)
+        face_mask[:, 2] = False
+        masks = dict(x_mask=tf.constant(face_mask))
+    else:
+        advection_grid["E"] = tf.constant(
+            np.broadcast_to(values[None, :, None], (3, 4, 4))
+        )
+        advection_grid["V"] = tf.ones((3, 4, 4), dtype) * 80.0
+        face_mask = np.ones((5, 4), bool)
+        face_mask[2, :] = False
+        masks = dict(y_mask=tf.constant(face_mask))
+    np.testing.assert_array_equal(
+        compute_advection_upwind(**advection_grid, **masks), 0.0
+    )
