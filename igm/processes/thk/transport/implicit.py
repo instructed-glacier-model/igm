@@ -88,7 +88,9 @@ def _build_operator_coefficients(
     """Assemble the five-point upwind transport stencil once per solve."""
     u_face, v_face = boundary.face_velocities(ubar, vbar, left, right, top, bottom)
     if active_mask is not None:
-        x_face_mask, y_face_mask = face_masks(active_mask)
+        x_face_mask, y_face_mask = face_masks(
+            active_mask, periodic_x=left == "periodic", periodic_y=top == "periodic"
+        )
         u_face = u_face * tf.cast(x_face_mask, u_face.dtype)
         v_face = v_face * tf.cast(y_face_mask, v_face.dtype)
 

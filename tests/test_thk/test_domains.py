@@ -12,7 +12,7 @@ import tensorflow as tf
 from igm.processes.thk.masks import WATER_LEVEL_NO_OCEAN
 from igm.processes.thk import thk as thk_module
 from igm.processes.thk import transport
-from igm.processes.thk.domains import update_active_domain
+from igm.processes.thk.domains import face_masks, update_active_domain
 from igm.processes.time.time import compute_dt_from_cfl
 
 
@@ -171,3 +171,76 @@ def test_cfl_ignores_velocities_outside_the_active_domain():
     )
 
     assert float(dt) == pytest.approx(5.0)
+
+
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_periodic_seam_requires_both_wrapped_cells_to_be_active(axis):
+    active = np.array(
+        [
+            [True, True, False, False],
+            [False, True, True, True],
+            [True, False, True, True],
+        ]
+    )
+    mx, my = face_masks(
+        tf.constant(active), periodic_x=axis == "x", periodic_y=axis == "y"
+    )
+    if axis == "x":
+        expected = active[:, 0] & active[:, -1]
+        np.testing.assert_array_equal(mx[:, 0], expected)
+        np.testing.assert_array_equal(mx[:, -1], expected)
+        np.testing.assert_array_equal(my[0], active[0])
+        np.testing.assert_array_equal(my[-1], active[-1])
+    else:
+        expected = active[0] & active[-1]
+        np.testing.assert_array_equal(my[0], expected)
+        np.testing.assert_array_equal(my[-1], expected)
+        np.testing.assert_array_equal(mx[:, 0], active[:, 0])
+        np.testing.assert_array_equal(mx[:, -1], active[:, -1])
+
+
+@pytest.mark.parametrize("axis", ["x", "y"])
+@pytest.mark.parametrize("active_half", ["first", "last"])
+@pytest.mark.parametrize("speed", [-1.0, 1.0])
+def test_periodic_mask_conserves_mass_with_an_inactive_wrapped_neighbour(
+    axis, active_half, speed
+):
+    state = _state(ny=4, nx=8)
+    active = np.zeros(state.thk.shape, dtype=bool)
+    if axis == "x":
+        active[:, :4] = True
+        state.ubar = tf.ones_like(state.thk) * speed
+        state.vbar = tf.zeros_like(state.thk)
+    else:
+        active[:2, :] = True
+        state.ubar = tf.zeros_like(state.thk)
+        state.vbar = tf.ones_like(state.thk) * speed
+    if active_half == "last":
+        active = ~active
+    state.active = tf.constant(active)
+    state.smb = tf.zeros_like(state.thk)
+    cfg = _cfg([{"method": "state_mask", "field": "active"}], scheme="implicit")
+    cfg.processes.thk.implicit = {
+        "theta": 1.0,
+        "solver": {
+            "tol": 1e-6,
+            "max_iter": 1000,
+            "max_restarts": 8,
+            "failure_policy": "stop",
+        },
+    }
+    cfg.processes.thk.boundary = {
+        "left": "periodic" if axis == "x" else "symmetric",
+        "right": "periodic" if axis == "x" else "symmetric",
+        "top": "periodic" if axis == "y" else "symmetric",
+        "bottom": "periodic" if axis == "y" else "symmetric",
+    }
+    thk_module.initialize(cfg, state)
+    previous = state.thk.numpy()
+    thk_module.update(cfg, state)
+    current = state.thk.numpy()
+    # A closed active region can redistribute ice, but cannot exchange it
+    # with the frozen cells on the other side of the periodic seam.
+    np.testing.assert_allclose(current.sum(), previous.sum(), rtol=0.0, atol=1e-3)
+    np.testing.assert_array_equal(current[~active], previous[~active])
+    assert not np.allclose(current[active], previous[active])

@@ -83,12 +83,20 @@ def update_active_domain(cfg, state, constraints):
     state.thk_active_mask = mask
 
 
-def face_masks(cell_mask: tf.Tensor) -> tuple[tf.Tensor, tf.Tensor]:
-    """Return active x/y faces, blocking flux across internal mask edges."""
+def face_masks(
+    cell_mask: tf.Tensor, periodic_x: bool = False, periodic_y: bool = False
+) -> tuple[tf.Tensor, tf.Tensor]:
+    """Block faces unless both adjacent cells are active, including wrapped seams."""
     cell_mask = tf.cast(cell_mask, tf.bool)
     x_interior = tf.logical_and(cell_mask[:, :-1], cell_mask[:, 1:])
     y_interior = tf.logical_and(cell_mask[:-1, :], cell_mask[1:, :])
+    left, right = cell_mask[:, :1], cell_mask[:, -1:]
+    top, bottom = cell_mask[:1, :], cell_mask[-1:, :]
+    if periodic_x:
+        left = right = tf.logical_and(left, right)
+    if periodic_y:
+        top = bottom = tf.logical_and(top, bottom)
     return (
-        tf.concat([cell_mask[:, :1], x_interior, cell_mask[:, -1:]], axis=1),
-        tf.concat([cell_mask[:1, :], y_interior, cell_mask[-1:, :]], axis=0),
+        tf.concat([left, x_interior, right], axis=1),
+        tf.concat([top, y_interior, bottom], axis=0),
     )
