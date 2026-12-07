@@ -48,6 +48,10 @@ import tensorflow as tf
 from omegaconf import DictConfig
 
 from igm.common import State
+from igm.utils.grad.compute_divflux_slope_limiter import (
+    compute_divflux_slope_limiter,
+    compute_divflux_slope_limiter_boundaries,
+)
 from igm.utils.math.neighbours import (
     any_neighbour,
     count_neighbours,
@@ -55,11 +59,6 @@ from igm.utils.math.neighbours import (
     neighbour_mean,
     neighbour_sum,
     neighbours,
-)
-
-from igm.utils.grad.compute_divflux_slope_limiter import (
-    compute_divflux_slope_limiter,
-    compute_divflux_slope_limiter_boundaries,
 )
 
 from ..masks import flotation_function, iceflow_node_mask

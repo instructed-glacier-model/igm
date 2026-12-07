@@ -5,8 +5,8 @@
 
 """Unit tests for horizontal advection solver."""
 
-import pytest
 import numpy as np
+import pytest
 import tensorflow as tf
 
 from igm.processes.enthalpy.solver.horizontal.utils import compute_advection_upwind

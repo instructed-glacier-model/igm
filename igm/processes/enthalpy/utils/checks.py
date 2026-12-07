@@ -12,8 +12,8 @@ def checks(cfg: DictConfig, state: State) -> None:
     """
     Validate configuration compatibility for the enthalpy module.
 
-    Ensures that the iceflow module is enabled and configured with the
-    Weertman sliding law, which is required for enthalpy calculations.
+    Ensures that the iceflow module is enabled and configured with a
+    supported sliding law.
 
     Raises:
         ValueError: If configuration requirements are not met.

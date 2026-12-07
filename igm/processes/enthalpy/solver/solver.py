@@ -8,9 +8,9 @@ from omegaconf import DictConfig
 
 from igm.common import State
 
+from .drainage import update_drainage
 from .horizontal import update_horizontal
 from .vertical import update_vertical
-from .drainage import update_drainage
 
 
 def update_enthalpy(

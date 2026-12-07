@@ -25,15 +25,17 @@ from igm.common import State
 def mass_balance(state: State) -> tf.Tensor:
     """Return ``smb``, plus ``bmb`` when the ``bmb`` process provides it.
 
-    ``state.smb`` is created as zeros when no module provides it. Without
-    ``bmb`` the returned tensor is ``state.smb`` itself, so a run without
-    basal mass balance is bit-identical to one that predates it.
+    SMB and BMB are tensors supplied by their producers. Missing ``state.smb``
+    is initialized to zeros; without active ``bmb``, SMB is returned unchanged.
     """
     if not hasattr(state, "smb"):
         state.smb = tf.zeros_like(state.thk)
     components = getattr(state, "thk_components", None)
-    if not getattr(components, "basal_mass_balance", False) or not hasattr(
-        state, "bmb"
+    source = state.smb
+    if (
+        components is not None
+        and components.basal_mass_balance
+        and hasattr(state, "bmb")
     ):
-        return state.smb
-    return state.smb + state.bmb
+        source = source + state.bmb
+    return source

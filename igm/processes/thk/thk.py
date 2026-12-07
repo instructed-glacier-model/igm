@@ -155,9 +155,7 @@ def _select_components(cfg: DictConfig) -> ThkComponents:
 def _drop_front_fields(state: State) -> None:
     """Without a front, merge a loaded ``Href`` into ``thk`` and drop the rest."""
     if hasattr(state, "Href"):
-        state.thk = tf.convert_to_tensor(state.thk) + tf.cast(
-            state.Href, state.thk.dtype
-        )
+        state.thk = state.thk + tf.cast(state.Href, state.thk.dtype)
         del state.Href
     for name in FRONT_FIELDS:
         if hasattr(state, name):
@@ -205,7 +203,6 @@ def update(cfg: DictConfig, state: State) -> None:
         state.logger.info("Ice thickness equation")
 
     components = state.thk_components
-
     # The active domain is refreshed on both sides of the update so that
     # transport sees the mask implied by the current geometry, and the
     # published mask matches the geometry the step produced.

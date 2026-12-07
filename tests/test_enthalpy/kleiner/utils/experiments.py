@@ -6,14 +6,15 @@
 """Experiment setup functions for Kleiner et al. (2015) benchmarks."""
 
 import os
+
 import numpy as np
 import tensorflow as tf
 
 import igm
 from igm.common import State
 from igm.common.runner.configuration.loader import load_yaml_recursive
-from igm.processes.enthalpy import enthalpy, compute_variables_enthalpy_state
 from igm.processes import subglacial_hydrology
+from igm.processes.enthalpy import compute_variables_enthalpy_state, enthalpy
 
 
 def _load_config():

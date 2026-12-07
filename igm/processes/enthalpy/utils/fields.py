@@ -3,14 +3,16 @@
 # Copyright (C) 2021-2025 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
+from typing import Dict
+
 import numpy as np
 import tensorflow as tf
 from omegaconf import DictConfig
-from typing import Dict
 
 from igm.common import State
+
 from ..surface import compute_surface
-from ..temperature import compute_pmp, compute_temperature, compute_pa
+from ..temperature import compute_pa, compute_pmp, compute_temperature
 
 
 def initialize_enthalpy_fields(cfg: DictConfig, state: State) -> None:
@@ -60,8 +62,8 @@ def initialize_enthalpy_fields(cfg: DictConfig, state: State) -> None:
     # Fallback: initialize vertical discretization for testing purposes.
     # In principle, the iceflow module should provide this.
     if not hasattr(state, "iceflow"):
-        from igm.processes.iceflow.iceflow import Iceflow
         from igm.processes.iceflow.discretization.vertical import VerticalDiscrs
+        from igm.processes.iceflow.iceflow import Iceflow
 
         state.iceflow = Iceflow()
         cfg_numerics = cfg.processes.iceflow.numerics
@@ -72,7 +74,6 @@ def initialize_enthalpy_fields(cfg: DictConfig, state: State) -> None:
 
 
 def compute_variables_enthalpy_state(cfg: DictConfig, state: State) -> None:
-
     # Compute auxiliary variables
     E_s, T_s = compute_surface(cfg, state)
     E_pmp, T_pmp = compute_pmp(cfg, state)

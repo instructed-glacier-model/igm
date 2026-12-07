@@ -83,7 +83,7 @@ def update_active_domain(cfg, state, constraints):
     state.thk_active_mask = mask
 
 
-def face_masks(cell_mask):
+def face_masks(cell_mask: tf.Tensor) -> tuple[tf.Tensor, tf.Tensor]:
     """Return active x/y faces, blocking flux across internal mask edges."""
     cell_mask = tf.cast(cell_mask, tf.bool)
     x_interior = tf.logical_and(cell_mask[:, :-1], cell_mask[:, 1:])

@@ -9,9 +9,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
-from omegaconf import OmegaConf
 import pytest
 import tensorflow as tf
+from omegaconf import OmegaConf
 
 import igm
 from igm.processes.thk import thk as thk_module

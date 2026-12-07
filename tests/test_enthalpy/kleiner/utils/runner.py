@@ -6,18 +6,19 @@
 """Generic test runner for Kleiner et al. (2015) benchmarks."""
 
 import os
+
 import numpy as np
 import pytest
 
 from .experiments import (
-    setup_experiment_a,
-    setup_experiment_b,
+    extract_results_b,
     run_simulation_a,
     run_simulation_b,
-    extract_results_b,
+    setup_experiment_a,
+    setup_experiment_b,
 )
-from .validation import validate_experiment_a, validate_experiment_b
 from .plots import plot_exp_a, plot_exp_b
+from .validation import validate_experiment_a, validate_experiment_b
 
 
 def _print_header(title: str) -> None:

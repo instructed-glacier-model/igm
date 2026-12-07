@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 
-# Copyright (C) 2021-2025 IGM authors
+# Copyright (C) 2021-2026 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
 from omegaconf import DictConfig
 
 from igm.common import State
+
 from .utils import compute_advection_upwind
 
 

@@ -143,6 +143,7 @@ def test_thickness_update_runs_rigid_body_cleanup_only_when_enabled(monkeypatch)
 
 def test_front_allowance_removes_a_full_cell_attached_only_at_one_corner():
     import tensorflow as tf
+
     from igm.processes.thk.rigid_body import remove_rigid_body_modes
 
     h = np.zeros((7, 7), np.float64)
@@ -172,6 +173,7 @@ def test_front_allowance_removes_a_full_cell_attached_only_at_one_corner():
 
 def test_front_allowance_keeps_a_new_filling_node_and_adjacent_reservoir():
     import tensorflow as tf
+
     from igm.processes.thk.rigid_body import remove_rigid_body_modes
 
     h = np.zeros((7, 7), np.float64)

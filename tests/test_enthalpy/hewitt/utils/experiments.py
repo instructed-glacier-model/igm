@@ -24,16 +24,16 @@ Three implementation choices to faithfully reproduce Fig. 7:
 """
 
 import os
+from typing import Any, Dict, Tuple
+
 import numpy as np
 import tensorflow as tf
-from typing import Dict, Any, Tuple
 
 import igm
 from igm.common import State
 from igm.common.runner.configuration.loader import load_yaml_recursive
-from igm.processes.enthalpy import enthalpy, compute_variables_enthalpy_state
+from igm.processes.enthalpy import compute_variables_enthalpy_state, enthalpy
 from igm.processes.subglacial_hydrology import subglacial_hydrology
-
 
 # Hewitt & Schoof Table 1 constants
 _A_HEWITT = 2.4e-4 / 1e20  # 2.4e-24 Pa^-3 s^-1

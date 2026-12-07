@@ -1,5 +1,5 @@
-enthalpy:  
-  numerics: 
+enthalpy:
+  numerics:
     Nz: 10
     vert_spacing: 4.0
   solver:
@@ -24,4 +24,4 @@ enthalpy:
     omega_target: 0.00
     omega_threshold_1: 0.01
     omega_threshold_2: 0.02
-    omega_threshold_3: 0.03    
+    omega_threshold_3: 0.03
