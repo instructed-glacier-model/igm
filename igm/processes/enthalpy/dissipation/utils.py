@@ -8,9 +8,10 @@ from omegaconf import DictConfig
 
 from igm.common import State
 from igm.common.fields import get_tau_ref
+from igm.processes.iceflow.discretization.vertical.utils import apply_vertical_map
+from igm.processes.thk.masks import weights_gr
 from igm.utils.grad.grad import grad_xy, pad_x, pad_y, pad_z
 from igm.utils.grad.strain_rate import compute_eps_dot2, correct_grad_zeta_to_z
-from igm.processes.thk.masks import weights_gr
 
 
 def compute_strain_heat(cfg: DictConfig, state: State) -> tf.Tensor:
@@ -88,8 +89,8 @@ def compute_strain_heat_tf(
     """
     spy = 31556926.0
 
-    U_si = tf.einsum("ij,jkl->ikl", V_U_to_E, U) / spy
-    V_si = tf.einsum("ij,jkl->ikl", V_U_to_E, V) / spy
+    U_si = apply_vertical_map(V_U_to_E, U) / spy
+    V_si = apply_vertical_map(V_U_to_E, V) / spy
 
     # Pad velocities in x, y, z directions
     Ui = pad_x(U_si, mode=mode_pad_xy)
@@ -189,8 +190,10 @@ def compute_friction_heat(cfg: DictConfig, state: State) -> tf.Tensor:
         # so the existing compute_friction_heat_tf kernel (which assumes the
         # tau_b = C * u_b^(1/m) form) produces the right dissipation.
         from igm.processes.iceflow.energy.components.sliding.laws.mohr_coulomb import (
-            _compute_phi as _mc_compute_phi,
             MohrCoulombParams,
+        )
+        from igm.processes.iceflow.energy.components.sliding.laws.mohr_coulomb import (
+            _compute_phi as _mc_compute_phi,
         )
 
         params = MohrCoulombParams(

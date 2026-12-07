@@ -100,6 +100,7 @@ import tensorflow as tf
 from omegaconf import DictConfig
 
 from igm.common import State
+from igm.processes.iceflow.discretization.vertical.utils import apply_vertical_map
 from igm.utils.grad.compute_divflux_slope_limiter import compute_divflux_slope_limiter
 from igm.utils.grad.grad import grad_stag, grad_xy
 
@@ -202,10 +203,10 @@ def compute_vertical_velocity_fluxform_v3(cfg: DictConfig, state: State) -> tf.T
     if E is None:
         Uq, Vq = state.U, state.V
     else:
-        Uq = tf.einsum("qn,nji->qji", E, state.U)
-        Vq = tf.einsum("qn,nji->qji", E, state.V)
-    IU = tf.einsum("qn,nji->qji", I, state.U)  # ∫_0^{ζ_q} u dζ
-    IV = tf.einsum("qn,nji->qji", I, state.V)
+        Uq = apply_vertical_map(E, state.U)
+        Vq = apply_vertical_map(E, state.V)
+    IU = apply_vertical_map(I, state.U)  # ∫_0^{ζ_q} u dζ
+    IV = apply_vertical_map(I, state.V)
 
     base = ice_base(state)
     dbdx, dbdy = grad_centres(base)
@@ -229,14 +230,13 @@ def compute_vertical_velocity_fluxform_v3(cfg: DictConfig, state: State) -> tf.T
 
     W = tf.stack(W, axis=0)
     if E_inv is not None:
-        W = tf.einsum("nq,qji->nji", E_inv, W)  # back to basis coefficients
+        W = apply_vertical_map(E_inv, W)  # back to basis coefficients
     return W
 
 
 def compute_vertical_velocity_incompressibility_v3(
     cfg: DictConfig, state: State
 ) -> tf.Tensor:
-
     # Retrieve vertical discretization
     discr_v = state.iceflow.discr_v
 
@@ -252,15 +252,15 @@ def compute_vertical_velocity_incompressibility_v3(
     W = w_b[None, ...] * discr_v.V_const[:, None, None]
 
     # Variable term due to divergence flux
-    W = W - state.thk[None, ...] * tf.einsum("lk,kji->lji", discr_v.V_int, dudx + dvdy)
+    W = W - state.thk[None, ...] * apply_vertical_map(discr_v.V_int, dudx + dvdy)
 
     # Add correction terms for terrain-following coordinates
     dsdx, dsdy = grad_xy(state.usurf, state.dX, state.dX, False, "extrapolate")
 
-    corr_b_U = tf.einsum("mn,nkl->mkl", discr_v.V_corr_b, state.U)
-    corr_s_U = tf.einsum("mn,nkl->mkl", discr_v.V_corr_s, state.U)
-    corr_b_V = tf.einsum("mn,nkl->mkl", discr_v.V_corr_b, state.V)
-    corr_s_V = tf.einsum("mn,nkl->mkl", discr_v.V_corr_s, state.V)
+    corr_b_U = apply_vertical_map(discr_v.V_corr_b, state.U)
+    corr_s_U = apply_vertical_map(discr_v.V_corr_s, state.U)
+    corr_b_V = apply_vertical_map(discr_v.V_corr_b, state.V)
+    corr_s_V = apply_vertical_map(discr_v.V_corr_s, state.V)
 
     W = W + dbdx[None, ...] * corr_b_U + dsdx[None, ...] * corr_s_U
     W = W + dbdy[None, ...] * corr_b_V + dsdy[None, ...] * corr_s_V

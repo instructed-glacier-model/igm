@@ -281,3 +281,15 @@ def compute_V_corr_orthogonal(
     V_corr_s = tf.matmul(V_proj, V_q_corr_s)
 
     return V_corr_b, V_corr_s
+
+
+@tf.function(autograph=False, jit_compile=True)
+def apply_vertical_map(matrix: tf.Tensor, field: tf.Tensor) -> tf.Tensor:
+    """Apply a small vertical map to (dof, y, x) fields at full precision.
+
+    GPU matrix products may use TF32 even for float32 tensors. Rounding these
+    interpolation/integration weights can manufacture shear in plug flow.
+    The fused multiply/reduction retains the field dtype without changing the
+    global precision used by neural networks.
+    """
+    return tf.reduce_sum(matrix[:, :, None, None] * field[None, ...], axis=1)
