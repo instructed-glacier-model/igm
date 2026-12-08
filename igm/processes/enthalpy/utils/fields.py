@@ -73,6 +73,15 @@ def initialize_enthalpy_fields(cfg: DictConfig, state: State) -> None:
         state.iceflow.discr_v = vertical_discr
 
 
+def reset_ice_free_enthalpy(
+    cfg: DictConfig, state: State, E_s: tf.Tensor, ice_free: tf.Tensor
+) -> None:
+    """Reset empty columns to surface enthalpy, bounded below by T_min."""
+    cfg_thermal = cfg.processes.enthalpy.thermal
+    E_min = cfg_thermal.c_ice * (cfg_thermal.T_min - cfg_thermal.T_ref)
+    state.E = tf.where(ice_free, tf.maximum(E_s, E_min), state.E)
+
+
 def compute_variables_enthalpy_state(cfg: DictConfig, state: State) -> None:
     # Compute auxiliary variables
     E_s, T_s = compute_surface(cfg, state)

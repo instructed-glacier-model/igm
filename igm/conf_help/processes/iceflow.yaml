@@ -1016,7 +1016,7 @@ vertical_velocity:
   enabled:
     Type: boolean
     Units: dimless
-    Description: "Activate vertical velocity computation (W, wvelbase, wvelsurf) after the iceflow update. Required for 3D particle tracking and enthalpy vertical advection."
+    Description: "Compute physical vertical velocity for diagnostics and 3D particle tracking."
   version:
     Type: integer
     Units: dimless

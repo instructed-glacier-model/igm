@@ -13,7 +13,6 @@ from .utils.bc import compute_bc
 from .utils.diffusivity import compute_diffusivity
 from .utils.melt import compute_basal_melt_rate
 from .utils.solver import solve_tridiagonal_system
-from .utils.velocity import correct_vertical_velocity
 
 
 def update_vertical(
@@ -25,6 +24,8 @@ def update_vertical(
     E_s: tf.Tensor,
     ocean: tf.Tensor,
     E_shelf: tf.Tensor,
+    w: tf.Tensor,
+    margin: tf.Tensor,
 ) -> None:
     """
     Update enthalpy field for vertical advection-diffusion over a time step.
@@ -40,6 +41,10 @@ def update_vertical(
         E_s: Surface enthalpy boundary condition (J kg^-1).
         ocean: Columns in contact with the ocean (floating ice, ice-free ocean).
         E_shelf: Dirichlet value of their basal enthalpy (J kg^-1).
+        w: Velocity relative to the thermal levels (m yr^-1).
+        margin: Columns without advection or strain heating.
+
+    The caller supplies w and margin from the geometry update.
 
     Updates state.E (J kg^-1) and state.basal_melt_rate (m ice yr^-1).
     """
@@ -56,28 +61,16 @@ def update_vertical(
     T_ref = cfg_thermal.T_ref
     T_min = cfg_thermal.T_min
     K_ratio = cfg_thermal.K_ratio
-    correct_w_for_melt = cfg_solver.correct_w_for_melt
     override_basal_at_pmp = cfg_solver.override_basal_at_pmp
 
     dzeta = state.iceflow.discr_v.enthalpy.dzeta
-    V_U_to_E = state.iceflow.discr_v.enthalpy.V_U_to_E
     dz = dzeta * state.thk[None, ...]
-
-    # Correct vertical velocity for the basal melt, with the ocean-induced
-    # melt of floating ice when the bmb process provides it (previous step)
-    W = state.W if hasattr(state, "W") else tf.zeros_like(state.U)
-    Wc = tf.einsum("ij,jkl->ikl", V_U_to_E, W)
-    if "bmb" in cfg.processes and hasattr(state, "bmb"):
-        basal_melt = -state.bmb
-    else:
-        basal_melt = state.basal_melt_rate
-    Wc = correct_vertical_velocity(Wc, basal_melt, correct_w_for_melt)
 
     # Thermal diffusivity
     K = compute_diffusivity(state.E, E_pmp, k_ice, rho_ice, c_ice, K_ratio)
 
-    # Source term
-    f = strain_heat / rho_ice
+    # Apply strain heating outside the thermal margin
+    f = tf.where(margin, 0.0, strain_heat / rho_ice)
 
     # Boundary conditions: no geothermal or frictional heat under floating ice
     q_basal = tf.where(ocean, 0.0, state.basal_heat_flux + friction_heat)
@@ -96,7 +89,15 @@ def update_vertical(
     # Assemble system
     spy = 31556926.0
     L, M, U, R = assemble_system(
-        state.E, state.dt * spy, tf.maximum(dz, dz_min), Wc / spy, K, f, BCB, VB, VS
+        state.E,
+        state.dt * spy,
+        tf.maximum(dz, dz_min),
+        w / spy,
+        K,
+        f,
+        BCB,
+        VB,
+        VS,
     )
 
     # Solve system

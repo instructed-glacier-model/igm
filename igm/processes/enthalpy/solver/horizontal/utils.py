@@ -22,7 +22,6 @@ def compute_advection_upwind(
     x_mask: Optional[tf.Tensor] = None,
     y_mask: Optional[tf.Tensor] = None,
     ghosts: Tuple[Optional[tf.Tensor], ...] = (None, None, None, None),
-    x_only: bool = False,
     exclude_mask: Optional[tf.Tensor] = None,
 ) -> tf.Tensor:
     """
@@ -39,7 +38,6 @@ def compute_advection_upwind(
         boundaries: Resolved left/right/top/bottom modes; periodic axes wrap.
         x_mask, y_mask: Active faces, blocking upwind gradients across mask edges.
         ghosts: Initial enthalpy edge profiles for prescribed inflow sides.
-        x_only: Ignore transverse advection for independent x-flowlines.
         exclude_mask: Columns without horizontal thermal advection.
 
     Returns:
@@ -48,23 +46,22 @@ def compute_advection_upwind(
     U = apply_vertical_map(V_U_to_E, U)
     V = apply_vertical_map(V_U_to_E, V)
 
-    Ex, Ey = _pad_boundaries(E, boundaries, ghosts)
+    Ex, Ey = pad_boundaries(E, boundaries, ghosts)
 
     gradient_x = (Ex[..., 1:] - Ex[..., :-1]) / dx
     if x_mask is not None:
         gradient_x *= tf.cast(x_mask, E.dtype)
     rate = U * tf.where(U > 0.0, gradient_x[..., :-1], gradient_x[..., 1:])
-    if not x_only:
-        gradient_y = (Ey[..., 1:, :] - Ey[..., :-1, :]) / dx
-        if y_mask is not None:
-            gradient_y *= tf.cast(y_mask, E.dtype)
-        rate += V * tf.where(V > 0.0, gradient_y[..., :-1, :], gradient_y[..., 1:, :])
+    gradient_y = (Ey[..., 1:, :] - Ey[..., :-1, :]) / dx
+    if y_mask is not None:
+        gradient_y *= tf.cast(y_mask, E.dtype)
+    rate += V * tf.where(V > 0.0, gradient_y[..., :-1, :], gradient_y[..., 1:, :])
     if exclude_mask is not None:
-        rate = tf.where(exclude_mask[None], 0.0, rate)
+        rate = tf.where(exclude_mask, 0.0, rate)
     return rate
 
 
-def _pad_boundaries(
+def pad_boundaries(
     E: tf.Tensor,
     boundaries: BoundaryConditions,
     ghosts: Tuple[Optional[tf.Tensor], ...],

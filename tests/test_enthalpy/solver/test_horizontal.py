@@ -87,13 +87,13 @@ def test_padding_interface_respects_excluded_columns(advection_grid):
     assert np.max(np.abs(rate[:, ~excluded])) > 0.0
 
 
-def test_padding_interface_respects_x_only(advection_grid):
+def test_padding_interface_advects_in_y(advection_grid):
     E = tf.cast(tf.reshape(tf.range(4), (1, 4, 1)), dtype) * 100.0
     advection_grid["E"] = tf.broadcast_to(E, (3, 4, 4))
     advection_grid["V"] = tf.ones((3, 4, 4), dtype) * 10.0
-    np.testing.assert_array_equal(
-        compute_advection_upwind(**advection_grid, x_only=True), 0.0
-    )
+    rate = compute_advection_upwind(**advection_grid).numpy()
+    np.testing.assert_allclose(rate[:, 1:, :], 10.0)
+    np.testing.assert_array_equal(rate[:, 0, :], 0.0)
 
 
 @pytest.mark.parametrize("axis", ["x", "y"])

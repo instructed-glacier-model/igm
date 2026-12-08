@@ -8,6 +8,7 @@ from omegaconf import DictConfig
 from igm.common import State
 
 from .dissipation import compute_dissipation
+from .geometry import initialize_enthalpy_geometry, update_enthalpy_geometry
 from .shelf import compute_shelf
 from .solver import update_enthalpy
 from .surface import compute_surface
@@ -23,6 +24,9 @@ def initialize(cfg: DictConfig, state: State) -> None:
 
     # Initialize enthalpy fields
     initialize_enthalpy_fields(cfg, state)
+
+    # Initialize enthalpy geometry
+    initialize_enthalpy_geometry(cfg, state)
 
 
 def update(cfg: DictConfig, state: State) -> None:
@@ -44,8 +48,24 @@ def update(cfg: DictConfig, state: State) -> None:
     # Volumetric strain heating and basal frictional heating
     strain_heat, friction_heat = compute_dissipation(cfg, state)
 
+    # Update enthalpy geometry
+    w, margin, x_mask, y_mask = update_enthalpy_geometry(cfg, state)
+
     # (ii) SOLVE FOR ENTHALPY (state.E, state.basal_melt_rate)
-    update_enthalpy(cfg, state, strain_heat, friction_heat, E_pmp, E_s, ocean, E_shelf)
+    update_enthalpy(
+        cfg,
+        state,
+        strain_heat,
+        friction_heat,
+        E_pmp,
+        E_s,
+        ocean,
+        E_shelf,
+        w,
+        margin,
+        x_mask,
+        y_mask,
+    )
 
 
 def finalize(cfg: DictConfig, state: State) -> None:
@@ -69,5 +89,5 @@ def compute_diagnostics(cfg: DictConfig, state: State, requested=None) -> None:
         "T_pa": T_pa,
         "T_pa_b": T_pa_b,
     }
-    for var in (requested if requested is not None else computed):
+    for var in requested if requested is not None else computed:
         setattr(state, var, computed[var])

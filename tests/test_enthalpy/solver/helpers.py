@@ -15,10 +15,17 @@ from omegaconf import DictConfig
 import igm
 from igm.common import State
 from igm.common.runner.configuration.loader import load_yaml_recursive
+from igm.processes.enthalpy.geometry import (
+    initialize_enthalpy_geometry,
+    update_enthalpy_geometry,
+)
 from igm.processes.enthalpy.solver.vertical import update_vertical
 from igm.processes.enthalpy.surface import compute_surface
 from igm.processes.enthalpy.temperature import compute_pmp, compute_temperature
 from igm.processes.iceflow.discretization.vertical import VerticalDiscrs
+from igm.processes.thk import thk as thk_module
+from igm.processes.thk.masks import no_ocean_like
+from igm.processes.thk.sources import mass_balance
 
 
 def config(
@@ -77,17 +84,30 @@ def column_state(
     state.h_water_till = field(0.0, shape)
     state.basal_melt_rate = field(0.0, shape)
 
+    state.it = 0
+    state.water_level = no_ocean_like(state.thk)
+    state.ubar = tf.einsum("j,jkl->kl", discr.V_bar, state.U)
+    state.vbar = tf.einsum("j,jkl->kl", discr.V_bar, state.V)
+    if "thk" in cfg.processes:
+        thk_module.initialize(cfg, state)
+        record_transport_inputs(state)
+    initialize_enthalpy_geometry(cfg, state)
     return state
 
 
 def vertical_step(cfg: DictConfig, state: State) -> None:
     """One vertical enthalpy update on land, without strain or friction heating."""
 
+    if "thk" in cfg.processes:
+        record_transport_inputs(state)
     E_s, _ = compute_surface(cfg, state)
     E_pmp, _ = compute_pmp(cfg, state)
     zero = tf.zeros_like(state.thk)
     land = tf.zeros(state.thk.shape, tf.bool)
-    update_vertical(cfg, state, tf.zeros_like(state.E), zero, E_pmp, E_s, land, zero)
+    w, margin, _, _ = update_enthalpy_geometry(cfg, state)
+    update_vertical(
+        cfg, state, tf.zeros_like(state.E), zero, E_pmp, E_s, land, zero, w, margin
+    )
 
 
 def temperature(cfg: DictConfig, state: State) -> np.ndarray:
@@ -97,3 +117,13 @@ def temperature(cfg: DictConfig, state: State) -> np.ndarray:
     T, _ = compute_temperature(cfg, state, E_pmp)
 
     return T.numpy() - 273.15
+
+
+def record_transport_inputs(state: State) -> None:
+    """Record prescribed transport inputs for isolated numerical tests.
+
+    Integration tests call the actual thickness update instead.
+    """
+    state.thk_prev = state.thk
+    state.thk_active_mask_prev = getattr(state, "thk_active_mask", None)
+    state.mass_balance = tf.cast(mass_balance(state), state.thk.dtype)

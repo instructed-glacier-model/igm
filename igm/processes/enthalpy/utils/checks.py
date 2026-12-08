@@ -12,14 +12,21 @@ def checks(cfg: DictConfig, state: State) -> None:
     """
     Validate configuration compatibility for the enthalpy module.
 
-    Ensures that the iceflow module is enabled and configured with a
-    supported sliding law.
+    Requires iceflow with a supported sliding law. The thickness process is
+    optional; when enabled, it must initialize before enthalpy. Fixed geometry
+    uses the thickness field supplied by the inputs.
 
     Raises:
         ValueError: If configuration requirements are not met.
     """
     if "iceflow" not in cfg.processes:
         raise ValueError("The 'iceflow' module is required for the 'enthalpy' module.")
+
+    if "thk" in cfg.processes and not hasattr(state, "thk_components"):
+        raise ValueError(
+            "When thickness evolution is enabled, initialize 'thk' before 'enthalpy'. "
+            "Place 'thk' before 'enthalpy' in the process list."
+        )
 
     law = cfg.processes.iceflow.physics.sliding.law
     if law not in ("weertman", "mohr_coulomb"):

@@ -8,13 +8,17 @@ numerics:
     Description: "Parameter controlling the vertical spacing; 1.0 means uniform, larger values concentrate points near the bed."
     Units: dimless
 solver:
+  margin_ice_thickness_limit:
+    Type: float
+    Description: "Thickness threshold for excluding thermal advection and strain heating near ice margins."
+    Units: m
   allow_basal_refreezing:
     Type: boolean
     Description: "Allow negative basal melt rates (refreezing)."
     Units: dimless
   correct_w_for_melt:
     Type: boolean
-    Description: "Correct vertical velocity for basal melting."
+    Description: "Correct thermal advection velocity for basal melting."
     Units: dimless
   override_basal_at_pmp:
     Type: boolean

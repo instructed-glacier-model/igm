@@ -15,11 +15,15 @@ from igm.common import State
 from igm.common.runner.configuration.loader import load_yaml_recursive
 from igm.processes import subglacial_hydrology
 from igm.processes.enthalpy import compute_variables_enthalpy_state, enthalpy
+from igm.processes.thk.masks import no_ocean_like
+from tests.test_enthalpy.prescribed_velocity import prescribed_vertical_velocity
 
 
 def _load_config():
     """Load base IGM configuration."""
-    return load_yaml_recursive(os.path.join(igm.__path__[0], "conf"))
+    cfg = load_yaml_recursive(os.path.join(igm.__path__[0], "conf"))
+    del cfg.processes.thk
+    return cfg
 
 
 def _init_state(Ny, Nx, H, dt, T_air):
@@ -77,6 +81,7 @@ def setup_experiment_a(dt: float = 200.0, Nz_E: int = 50):
     state.W = tf.Variable(tf.zeros((Nz_U, Ny, Nx)), trainable=False)
 
     # Initialize enthalpy with cold ice (-30C = 243.15K)
+    state.water_level = no_ocean_like(state.thk)
     enthalpy.initialize(cfg, state)
     c_ice = cfg.processes.enthalpy.thermal.c_ice
     T_ref = cfg.processes.enthalpy.thermal.T_ref
@@ -131,6 +136,7 @@ def setup_experiment_b(Nz_E: int = 500):
     T_init = (273.15 - 1.5) * tf.ones((Nz_E, Ny, Nx))
     state.E = c_ice * (T_init - T_ref)
     state.arrhenius = tf.constant(A * 1e18 * spy, dtype=tf.float32) * tf.ones((Ny, Nx))
+    state.water_level = no_ocean_like(state.thk)
     enthalpy.initialize(cfg, state)
 
     return cfg, state
@@ -175,7 +181,8 @@ def run_simulation_b(cfg, state, max_iter: int = 1500, tol: float = 1e-3):
     for it in range(max_iter):
         state.t.assign(it * dt)
         state.arrhenius = (A * 1e18 * spy) * tf.ones_like(state.arrhenius)
-        enthalpy.update(cfg, state)
+        with prescribed_vertical_velocity():
+            enthalpy.update(cfg, state)
         subglacial_hydrology.update(cfg, state)
 
         if it % 10 == 0 and it > 0:

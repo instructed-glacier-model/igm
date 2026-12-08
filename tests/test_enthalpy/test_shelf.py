@@ -15,6 +15,8 @@ import igm
 from igm.common import State
 from igm.common.runner.configuration.loader import load_yaml_recursive
 from igm.processes import enthalpy
+from igm.processes.thk import thk as thk_module
+from igm.processes.thk.masks import no_ocean_like
 
 pytestmark = [pytest.mark.fast, pytest.mark.unit]
 
@@ -30,6 +32,7 @@ def _setup(water_level=True, salinity=None):
     thk = np.full((NY, NX), 400.0, np.float32)
     topg = np.where(np.arange(NX) < 3, 100.0, -800.0) * np.ones((NY, 1), np.float32)
     rho = cfg.processes.iceflow.physics.ice_density / 1028.0
+    cfg.processes.thk.ratio_density = rho
     lsurf = np.maximum(topg, -rho * thk).astype(np.float32)
 
     state = State()
@@ -53,7 +56,12 @@ def _setup(water_level=True, salinity=None):
     state.tau_ref = tf.zeros((NY, NX))
     state.U = tf.zeros((nz_u, NY, NX))
     state.V = tf.zeros((nz_u, NY, NX))
-    state.W = tf.zeros((nz_u, NY, NX))
+    if not water_level:
+        state.water_level = no_ocean_like(state.thk)
+    state.it = 0
+    state.ubar = tf.zeros_like(state.thk)
+    state.vbar = tf.zeros_like(state.thk)
+    thk_module.initialize(cfg, state)
     enthalpy.initialize(cfg, state)
     return cfg, state
 
@@ -61,7 +69,9 @@ def _setup(water_level=True, salinity=None):
 def _run(setup, steps=20):
     cfg, state = setup
     for _ in range(steps):
+        thk_module.update(cfg, state)
         enthalpy.update(cfg, state)
+        state.it += 1
     return cfg, state
 
 

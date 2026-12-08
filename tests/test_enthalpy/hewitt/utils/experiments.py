@@ -34,6 +34,8 @@ from igm.common import State
 from igm.common.runner.configuration.loader import load_yaml_recursive
 from igm.processes.enthalpy import compute_variables_enthalpy_state, enthalpy
 from igm.processes.subglacial_hydrology import subglacial_hydrology
+from igm.processes.thk.masks import no_ocean_like
+from tests.test_enthalpy.prescribed_velocity import prescribed_vertical_velocity
 
 # Hewitt & Schoof Table 1 constants
 _A_HEWITT = 2.4e-4 / 1e20  # 2.4e-24 Pa^-3 s^-1
@@ -52,7 +54,9 @@ _R0 = 100_000.0  # m — ice cap radius
 
 def _load_config():
     """Load base IGM configuration."""
-    return load_yaml_recursive(os.path.join(igm.__path__[0], "conf"))
+    cfg = load_yaml_recursive(os.path.join(igm.__path__[0], "conf"))
+    del cfg.processes.thk
+    return cfg
 
 
 def _compute_flowline_velocity(state, A, rho, g, n, H0, R0):
@@ -182,6 +186,7 @@ def setup_experiment(
     state.T = T_init
     state.omega = tf.zeros_like(state.E)
 
+    state.water_level = no_ocean_like(state.thk)
     enthalpy.initialize(cfg, state)
     subglacial_hydrology.initialize(cfg, state)
 
@@ -221,7 +226,8 @@ def run_simulation(
 
     for step, t in enumerate(time_list):
         state.t.assign(float(t))
-        enthalpy.update(cfg, state)
+        with prescribed_vertical_velocity():
+            enthalpy.update(cfg, state)
         subglacial_hydrology.update(cfg, state)
 
         if (step + 1) % store_every == 0 or step == len(time_list) - 1:

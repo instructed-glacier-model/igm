@@ -18,10 +18,7 @@ from igm.processes.thk.boundary import BoundaryConditions
 @pytest.mark.parametrize("evolving", [False, True])
 @pytest.mark.parametrize("shear", [0.0, 70.0])
 @pytest.mark.parametrize("axis", ["x", "y"])
-@pytest.mark.parametrize("slope", ["godunov", "superbee"])
-def test_relative_velocity_against_analytic_sheared_column(
-    evolving, shear, axis, slope
-):
+def test_relative_velocity_against_analytic_sheared_column(evolving, shear, axis):
     # u(x,z) = (20 + shear*z)*(1 + a*x), H=1000: integrate in z by hand.
     z = np.linspace(0.0, 1.0, 7, dtype=np.float32)
     integral = tf.constant(np.stack([z, 0.5 * z**2], axis=1))
@@ -41,9 +38,6 @@ def test_relative_velocity_against_analytic_sheared_column(
         tf.constant(z),
         thk,
         tf.constant(100.0),
-        tf.constant(0.1),
-        slope,
-        0.0,
     )
     w = thermal_velocity(divQ, tf.constant(z), source, tf.fill(thk.shape, 0.2))
     cumulative = 20.0 * z + 0.5 * shear * z**2
@@ -74,12 +68,8 @@ def test_layer_divergence_against_hand_computed_boundary_fluxes(mode, blocked_fa
         tf.constant(z),
         thk,
         tf.constant(100.0),
-        tf.constant(0.1),
-        "godunov",
-        0.0,
         BoundaryConditions(mode, mode, "symmetric", "symmetric"),
         tf.constant(faces),
-        None,
         None,
         (ghost, ghost, None, None),
     )
