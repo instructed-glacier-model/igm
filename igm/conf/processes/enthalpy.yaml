@@ -7,6 +7,7 @@ enthalpy:
     correct_w_for_melt: True
     override_basal_at_pmp: False
     margin_ice_thickness_limit: 10.0
+    vertical_update_freq: 0.0
   thermal:
     T_min: 173.15
     T_pmp_ref: 273.15

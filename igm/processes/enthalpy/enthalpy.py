@@ -3,14 +3,13 @@
 # Copyright (C) 2021-2025 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
+import tensorflow as tf
 from omegaconf import DictConfig
 
 from igm.common import State
 
-from .dissipation import compute_dissipation
 from .geometry import initialize_enthalpy_geometry, update_enthalpy_geometry
-from .shelf import compute_shelf
-from .solver import update_enthalpy
+from .solver import update_horizontal, update_vertical
 from .surface import compute_surface
 from .temperature import compute_pa, compute_pmp, compute_temperature
 from .utils import checks, initialize_enthalpy_fields
@@ -28,44 +27,34 @@ def initialize(cfg: DictConfig, state: State) -> None:
     # Initialize enthalpy geometry
     initialize_enthalpy_geometry(cfg, state)
 
+    # Last vertical update: the start time, or the first update without state.t
+    state.tlast_vertical_update = None
+    if hasattr(state, "t"):
+        state.tlast_vertical_update = tf.Variable(state.t, trainable=False)
+
 
 def update(cfg: DictConfig, state: State) -> None:
     """Update enthalpy and derived fields."""
     if hasattr(state, "logger"):
         state.logger.info(f"Update ENTHALPY at time: {state.t.numpy()}")
 
-    # (i) SOURCE & BOUNDARY TERMS
-
-    # Surface enthalpy BC from air temperature
-    E_s, _ = compute_surface(cfg, state)
-
-    # Pressure melting point enthalpy
-    E_pmp, T_pmp = compute_pmp(cfg, state)
-
-    # Columns in contact with the ocean and their basal enthalpy
-    ocean, E_shelf = compute_shelf(cfg, state, T_pmp)
-
-    # Volumetric strain heating and basal frictional heating
-    strain_heat, friction_heat = compute_dissipation(cfg, state)
-
     # Update enthalpy geometry
     w, margin, x_mask, y_mask = update_enthalpy_geometry(cfg, state)
 
-    # (ii) SOLVE FOR ENTHALPY (state.E, state.basal_melt_rate)
-    update_enthalpy(
-        cfg,
-        state,
-        strain_heat,
-        friction_heat,
-        E_pmp,
-        E_s,
-        ocean,
-        E_shelf,
-        w,
-        margin,
-        x_mask,
-        y_mask,
-    )
+    # Horizontal part (explicit), at every step for the CFL condition
+    update_horizontal(cfg, state, margin, x_mask, y_mask)
+
+    # Vertical part (implicit), every vertical_update_freq years
+    freq = cfg.processes.enthalpy.solver.vertical_update_freq
+    if freq <= 0.0:
+        update_vertical(cfg, state, state.dt, w, margin)
+    else:
+        if state.tlast_vertical_update is None:
+            state.tlast_vertical_update = tf.Variable(state.t, trainable=False)
+        dt = state.t - state.tlast_vertical_update
+        if dt >= freq:
+            update_vertical(cfg, state, dt, w, margin)
+            state.tlast_vertical_update.assign(state.t)
 
 
 def finalize(cfg: DictConfig, state: State) -> None:

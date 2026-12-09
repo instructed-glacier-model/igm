@@ -11,8 +11,10 @@ from igm.processes.enthalpy.geometry import (
     update_enthalpy_geometry,
 )
 from igm.processes.enthalpy.solver.horizontal.horizontal import update_horizontal
-from igm.processes.enthalpy.solver.solver import update_enthalpy
-from igm.processes.enthalpy.solver.vertical.vertical import update_vertical
+from igm.processes.enthalpy.solver.vertical.vertical import (
+    solve_vertical,
+    update_vertical,
+)
 from igm.processes.enthalpy.surface import compute_surface
 from igm.processes.enthalpy.temperature import compute_pmp
 from igm.processes.enthalpy.utils.masks import enthalpy_margin_mask
@@ -114,8 +116,11 @@ def test_margin_excludes_strain_heating_but_keeps_the_column_solve():
     ocean = tf.zeros_like(state.thk, dtype=tf.bool)
     heating = tf.ones_like(state.E) * 0.05
     w, margin, _, _ = update_enthalpy_geometry(cfg, state)
-    update_vertical(cfg, reference, zero3, zero2, E_pmp, E_s, ocean, zero2, w, margin)
-    update_vertical(cfg, state, heating, zero2, E_pmp, E_s, ocean, zero2, w, margin)
+    dt = state.dt
+    solve_vertical(
+        cfg, reference, dt, zero3, zero2, E_pmp, E_s, ocean, zero2, w, margin
+    )
+    solve_vertical(cfg, state, dt, heating, zero2, E_pmp, E_s, ocean, zero2, w, margin)
     margin = margin.numpy()
     np.testing.assert_array_equal(
         state.E.numpy()[:, margin], reference.E.numpy()[:, margin]
@@ -131,27 +136,13 @@ def test_ice_free_columns_retain_surface_enthalpy_and_zero_melt(air_temperature)
     cfg, state = coupled()
     state.thk = tf.zeros_like(state.thk)
     state.air_temp = tf.ones_like(state.air_temp) * air_temperature
+    state.arrhenius = tf.fill(state.thk.shape, 78.0)
+    state.tau_ref = tf.fill(state.thk.shape, 0.1)
     thk.initialize(cfg, state)
     record_transport_inputs(state)
-    E_pmp, _ = compute_pmp(cfg, state)
     E_s, _ = compute_surface(cfg, state)
-    zero2 = tf.zeros_like(state.thk)
-    ocean = tf.ones_like(state.thk, dtype=tf.bool)
-    w, margin, x_mask, y_mask = update_enthalpy_geometry(cfg, state)
-    update_enthalpy(
-        cfg,
-        state,
-        tf.ones_like(state.E),
-        zero2,
-        E_pmp,
-        E_s,
-        ocean,
-        E_pmp[0],
-        w,
-        margin,
-        x_mask,
-        y_mask,
-    )
+    w, margin, _, _ = update_enthalpy_geometry(cfg, state)
+    update_vertical(cfg, state, state.dt, w, margin)
     thermal = cfg.processes.enthalpy.thermal
     expected = tf.maximum(E_s, thermal.c_ice * (thermal.T_min - thermal.T_ref))
     np.testing.assert_array_equal(state.E, tf.broadcast_to(expected, state.E.shape))

@@ -19,7 +19,7 @@ from igm.processes.enthalpy.geometry import (
     initialize_enthalpy_geometry,
     update_enthalpy_geometry,
 )
-from igm.processes.enthalpy.solver.vertical import update_vertical
+from igm.processes.enthalpy.solver.vertical import solve_vertical
 from igm.processes.enthalpy.surface import compute_surface
 from igm.processes.enthalpy.temperature import compute_pmp, compute_temperature
 from igm.processes.iceflow.discretization.vertical import VerticalDiscrs
@@ -105,8 +105,18 @@ def vertical_step(cfg: DictConfig, state: State) -> None:
     zero = tf.zeros_like(state.thk)
     land = tf.zeros(state.thk.shape, tf.bool)
     w, margin, _, _ = update_enthalpy_geometry(cfg, state)
-    update_vertical(
-        cfg, state, tf.zeros_like(state.E), zero, E_pmp, E_s, land, zero, w, margin
+    solve_vertical(
+        cfg,
+        state,
+        state.dt,
+        tf.zeros_like(state.E),
+        zero,
+        E_pmp,
+        E_s,
+        land,
+        zero,
+        w,
+        margin,
     )
 
 

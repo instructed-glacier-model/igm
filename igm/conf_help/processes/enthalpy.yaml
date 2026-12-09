@@ -24,6 +24,10 @@ solver:
     Type: boolean
     Description: "Force basal enthalpy to be at pressure-melting point."
     Units: dimless
+  vertical_update_freq:
+    Type: float
+    Description: "Update the vertical part of the enthalpy (heat sources, boundary conditions, implicit vertical solve, drainage) every X years, over the time since its last update; horizontal advection, limited by the CFL condition, runs at every time step. 0 updates it every step. In between, the enthalpy is only advected horizontally and the basal melt rate keeps its last value, so saved fields can lag the vertical part by less than X years; forcing that varies faster than X is sampled at the updates."
+    Units: yr
 thermal:
   T_min:
     Type: float

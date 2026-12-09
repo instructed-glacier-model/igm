@@ -3,6 +3,8 @@
 # Copyright (C) 2021-2025 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
+import math
+
 from omegaconf import DictConfig
 
 from igm.common import State
@@ -27,6 +29,10 @@ def checks(cfg: DictConfig, state: State) -> None:
             "When thickness evolution is enabled, initialize 'thk' before 'enthalpy'. "
             "Place 'thk' before 'enthalpy' in the process list."
         )
+
+    vertical_update_freq = float(cfg.processes.enthalpy.solver.vertical_update_freq)
+    if not math.isfinite(vertical_update_freq):
+        raise ValueError("enthalpy.solver.vertical_update_freq must be finite.")
 
     law = cfg.processes.iceflow.physics.sliding.law
     if law not in ("weertman", "mohr_coulomb"):

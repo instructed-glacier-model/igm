@@ -1,1 +1,1 @@
-from .vertical import update_vertical
+from .vertical import solve_vertical, update_vertical

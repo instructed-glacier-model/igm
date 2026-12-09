@@ -11,15 +11,18 @@ from igm.common import State
 from .utils import compute_fraction_drained
 
 
-def update_drainage(cfg: DictConfig, state: State, E_pmp: tf.Tensor) -> None:
+def update_drainage(
+    cfg: DictConfig, state: State, dt: tf.Tensor, E_pmp: tf.Tensor
+) -> None:
     """
     Update enthalpy field by draining excess water from the ice column.
 
     Removes water content exceeding threshold values and adds the drained
-    water to the basal melt rate. Skips drainage if dt is zero or drainage
-    is disabled in configuration.
+    water to the basal melt rate. Skips drainage if it is disabled in the
+    configuration; a zero dt drains nothing, without reading dt on the host.
 
     Args:
+        dt: Time step (yr).
         E_pmp: Pressure melting point enthalpy (J kg^-1).
 
     Updates state.E (J kg^-1) and state.basal_melt_rate (m ice yr^-1).
@@ -39,7 +42,7 @@ def update_drainage(cfg: DictConfig, state: State, E_pmp: tf.Tensor) -> None:
     omega_threshold_2 = cfg_drainage.omega_threshold_2
     omega_threshold_3 = cfg_drainage.omega_threshold_3
 
-    if (state.dt == 0.0) or not drain_ice_column:
+    if not drain_ice_column:
         return
 
     dzeta = state.iceflow.discr_v.enthalpy.dzeta
@@ -56,9 +59,11 @@ def update_drainage(cfg: DictConfig, state: State, E_pmp: tf.Tensor) -> None:
         rho_ice,
         rho_water,
         dz,
-        state.dt,
+        dt,
     )
 
     state.E -= (rho_water / rho_ice) * fraction_drained * L_ice
 
-    state.basal_melt_rate += (rho_water / rho_ice) * h_drained / state.dt
+    state.basal_melt_rate += tf.math.divide_no_nan(
+        (rho_water / rho_ice) * h_drained, dt
+    )

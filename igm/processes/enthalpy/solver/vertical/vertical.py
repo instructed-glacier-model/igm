@@ -8,6 +8,12 @@ from omegaconf import DictConfig
 
 from igm.common import State
 
+from ...dissipation import compute_dissipation
+from ...shelf import compute_shelf
+from ...surface import compute_surface
+from ...temperature import compute_pmp
+from ...utils.fields import reset_ice_free_enthalpy
+from ..drainage import update_drainage
 from .utils.assembly import assemble_system
 from .utils.bc import compute_bc
 from .utils.diffusivity import compute_diffusivity
@@ -18,6 +24,76 @@ from .utils.solver import solve_tridiagonal_system
 def update_vertical(
     cfg: DictConfig,
     state: State,
+    dt: tf.Tensor,
+    w: tf.Tensor,
+    margin: tf.Tensor,
+) -> None:
+    """
+    Update the vertical part of the enthalpy over the time dt.
+
+    Computes the heat sources and boundary conditions, then performs the
+    vertical advection-diffusion (implicit), the water drainage and the column
+    bounds. Horizontal advection is applied separately, at every time step.
+
+    Args:
+        dt: Time since the last vertical update (yr).
+        w: Velocity relative to the thermal levels (m yr^-1).
+        margin: Columns without advection or strain heating.
+
+    Updates state.E (J kg^-1) and state.basal_melt_rate (m ice yr^-1), which
+    is 0 in contact with the ocean (the water drained there is discarded).
+    """
+    # (i) SOURCE & BOUNDARY TERMS
+
+    # Surface enthalpy BC from air temperature
+    E_s, _ = compute_surface(cfg, state)
+
+    # Pressure melting point enthalpy
+    E_pmp, T_pmp = compute_pmp(cfg, state)
+
+    # Columns in contact with the ocean and their basal enthalpy
+    ocean, E_shelf = compute_shelf(cfg, state, T_pmp)
+
+    # Volumetric strain heating and basal frictional heating
+    strain_heat, friction_heat = compute_dissipation(cfg, state)
+
+    # (ii) SOLVE FOR ENTHALPY (state.E, state.basal_melt_rate)
+
+    # Vertical advection-diffusion (implicit)
+    solve_vertical(
+        cfg,
+        state,
+        dt,
+        strain_heat,
+        friction_heat,
+        E_pmp,
+        E_s,
+        ocean,
+        E_shelf,
+        w,
+        margin,
+    )
+
+    # Drainage
+    update_drainage(cfg, state, dt, E_pmp)
+
+    # Prevent refreezing if needed
+    allow_basal_refreezing = cfg.processes.enthalpy.solver.allow_basal_refreezing
+    if not allow_basal_refreezing:
+        state.basal_melt_rate = tf.maximum(state.basal_melt_rate, 0.0)
+
+    # Reset ice-free columns to the bounded surface enthalpy for future advance
+    ice_free = state.thk <= 0.0
+    reset_ice_free_enthalpy(cfg, state, E_s, ice_free)
+
+    # Floating melt comes from bmb; an ice-free column has no basal melt.
+    state.basal_melt_rate = tf.where(ocean | ice_free, 0.0, state.basal_melt_rate)
+
+
+def solve_vertical(
+    cfg: DictConfig,
+    state: State,
+    dt: tf.Tensor,
     strain_heat: tf.Tensor,
     friction_heat: tf.Tensor,
     E_pmp: tf.Tensor,
@@ -28,13 +104,14 @@ def update_vertical(
     margin: tf.Tensor,
 ) -> None:
     """
-    Update enthalpy field for vertical advection-diffusion over a time step.
+    Solve the vertical advection-diffusion of the enthalpy over the time dt.
 
     Solves the 1D vertical enthalpy equation implicitly using a finite difference
     scheme with upwind advection. Handles boundary conditions at the surface and
     base, enforces enthalpy bounds, and computes the basal melt rate.
 
     Args:
+        dt: Time step (yr).
         strain_heat: Volumetric strain heating rate (W m^-3).
         friction_heat: Areal frictional heating rate at the bed (W m^-2).
         E_pmp: Pressure melting point enthalpy (J kg^-1).
@@ -90,7 +167,7 @@ def update_vertical(
     spy = 31556926.0
     L, M, U, R = assemble_system(
         state.E,
-        state.dt * spy,
+        dt * spy,
         tf.maximum(dz, dz_min),
         w / spy,
         K,

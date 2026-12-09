@@ -9,10 +9,14 @@ import pytest
 import numpy as np
 import tensorflow as tf
 
+from igm.processes.enthalpy.solver.drainage import update_drainage
 from igm.processes.enthalpy.solver.drainage.utils import (
     compute_drainage,
     compute_fraction_drained,
 )
+from igm.processes.enthalpy.temperature import compute_pmp
+
+from ..helpers import column_state, config
 
 # Data type
 dtype = tf.float32
@@ -187,3 +191,23 @@ def test_fraction_drained_shape() -> None:
 
     assert fraction.shape == (nz, ny, nx)
     assert h_drained.shape == (ny, nx)
+
+
+@pytest.mark.parametrize("dt", [0.0, 0.5])
+def test_update_drainage_drains_nothing_over_a_zero_step(dt: float) -> None:
+    """A zero step leaves enthalpy and melt unchanged; a positive one drains."""
+    cfg = config(nz_e=11)
+    state = column_state(cfg, np.full(11, -10.0), shape=(4, 4))
+    E_pmp, _ = compute_pmp(cfg, state)
+    state.E = E_pmp + 0.04 * cfg.processes.enthalpy.thermal.L_ice
+    state.basal_melt_rate = tf.fill(state.thk.shape, 0.3)
+    E_before = state.E.numpy()
+
+    update_drainage(cfg, state, tf.constant(dt), E_pmp)
+
+    if dt == 0.0:
+        np.testing.assert_array_equal(state.E, E_before)
+        np.testing.assert_array_equal(state.basal_melt_rate, 0.3)
+    else:
+        assert np.all(state.E.numpy() < E_before)
+        assert np.all(state.basal_melt_rate.numpy() > 0.3)
