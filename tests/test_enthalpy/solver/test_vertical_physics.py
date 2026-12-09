@@ -115,9 +115,13 @@ def test_cold_steady_column_basal_temperature(stretch):
 def test_wet_bed_can_refreeze_in_a_negative_heat_budget(stretch):
     z = _grid(stretch)
     melting_point = -7.9e-8 * ICE_DENSITY * 9.81 * 1000.0
-    enthalpy = HEAT_CAPACITY * (-30.0 + (melting_point + 30.0) * (1000.0 - z) / 1000.0 + 50.0)
+    enthalpy = HEAT_CAPACITY * (
+        -30.0 + (melting_point + 30.0) * (1000.0 - z) / 1000.0 + 50.0
+    )
     result = _steady_solution(_column(z, enthalpy, basal_value=enthalpy[0]))
-    upward_flux = -CONDUCTIVITY / HEAT_CAPACITY * (result[1] - result[0]) / (z[1] - z[0])
+    upward_flux = (
+        -CONDUCTIVITY / HEAT_CAPACITY * (result[1] - result[0]) / (z[1] - z[0])
+    )
     correct_flux = CONDUCTIVITY * (melting_point + 30.0) / 1000.0
     np.testing.assert_allclose(upward_flux, correct_flux, rtol=3e-4)
     melt = (0.04 - upward_flux) / (ICE_DENSITY * 334000.0) * SECONDS_PER_YEAR
