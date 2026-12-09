@@ -4,23 +4,34 @@ implemented in the IGM package. The ice flow model is called at each time step
 to compute the ice velocity and the ice thickness evolution.
 The ice flow model is called through the python wrapper of the IGM package.
 
-Code written by: Julien Jehl, Fabien Maussion, and Guillaume Jouvet
+Code written by: Julien Jehl, Fabien Maussion, Guillaume Jouvet, and Thomas Gregov
 """
+
+import os
 
 import numpy as np
 import tensorflow as tf
-import os
-
 from oggm import cfg, utils
-from oggm.cfg import G, SEC_IN_YEAR, SEC_IN_DAY
-
-import igm
-from igm.common import State, EmptyClass, load_yaml_as_cfg
-from igm.common.aliases import load_aliases_from_core_cfg
+from oggm.cfg import SEC_IN_YEAR
 from oggm.core.sia2d import Model2D
 
+import igm
 from igm.common import State
+from igm.common.aliases import load_aliases_from_core_cfg
 from igm.common.runner.configuration.utils import load_yaml_recursive
+
+# Weertman friction of the coupling, in the former slidingco units (MPa m^(-1/3) yr^(1/3))
+SLIDINGCO = 0.045
+
+# Pretrained DahuNet emulator, frozen: its numerics, and no training at all
+NUMERICS = {"Nz": 2, "basis_vertical": "molho", "basis_horizontal": "q1"}
+EMULATOR = {
+    "mapping": "network",
+    "network": {"pretrained": True, "pretrained_path": "dahunet_mini.keras"},
+    "nbit_init": 0,
+    "nbit": 0,
+    "retrain_freq": 0,
+}
 
 
 class IGM_Model2D(Model2D):
@@ -93,30 +104,37 @@ class IGM_Model2D(Model2D):
         if self.cfg.get("assimilations") is not None:
             self.cfg.assimilations = {}
 
+        self.cfg.processes.iceflow.numerics.merge_with(NUMERICS)
+        self.cfg.processes.iceflow.unified.merge_with(EMULATOR)
+
         # Parameter
         self.cfl = 0.25
         self.max_dt = SEC_IN_YEAR
         self.dx = dx
 
+        if x is None:
+            x = np.arange(self.nx) * self.dx
+        if y is None:
+            y = np.arange(self.ny) * self.dy
         self.x = x
         self.y = y
 
-        self.cfg.processes.iceflow.retrain_iceflow_emulator_freq = 0
-
-        # intialize
-        self.state.thk = tf.Variable(self.ice_thick)
-        self.state.usurf = tf.Variable(self.surface_h)
-        self.state.smb = tf.Variable(tf.zeros_like(self.ice_thick))
+        # initialize (IGM state fields are float32, OGGM arrays float64)
+        self.state.thk = tf.Variable(self.ice_thick.astype(np.float32))
+        self.state.usurf = tf.Variable(self.surface_h.astype(np.float32))
+        self.state.smb = tf.Variable(tf.zeros_like(self.state.thk))
 
         # define
         self.state.arrhenius = (
             tf.ones_like(self.state.thk) * cfg.PARAMS["glen_a"] * SEC_IN_YEAR * 1e18
         )
-        self.state.slidingco = tf.ones_like(self.state.thk) * 0.045
+        sliding = self.cfg.processes.iceflow.physics.sliding
+        tau_ref = SLIDINGCO * sliding.u_ref ** (1.0 / sliding.exponent)
+        self.state.tau_ref = tf.ones_like(self.state.thk) * tau_ref
         self.state.dX = tf.ones_like(self.state.thk) * self.dx
 
-        self.state.x = tf.constant(self.x)
-        self.state.y = tf.constant(self.y)
+        self.state.x = tf.constant(self.x, dtype=tf.float32)
+        self.state.y = tf.constant(self.y, dtype=tf.float32)
 
         self.state.it = -1
 
@@ -127,8 +145,8 @@ class IGM_Model2D(Model2D):
     def step(self, dt):
         # recast glacier variables into igm-like variables
 
-        self.state.thk.assign(self.ice_thick)
-        self.state.usurf.assign(self.surface_h)
+        self.state.thk.assign(self.ice_thick.astype(np.float32))
+        self.state.usurf.assign(self.surface_h.astype(np.float32))
 
         # compute ubar and vbar
         igm.processes.iceflow.iceflow.update(self.cfg, self.state)
@@ -163,17 +181,17 @@ class IGM_Model2D(Model2D):
         self.state.it += 1
 
         # compute effective time step
-        dt_use = utils.clip_scalar(np.min([dt_cfl, dt]), 0, self.max_dt)
+        dt_use = float(utils.clip_scalar(np.min([dt_cfl, dt]), 0, self.max_dt))
 
         # compute the surface mass balance
-        self.state.smb.assign(self.get_mb())
+        self.state.smb.assign(self.get_mb().astype(np.float32))
 
         # return the updated ice thickness with oggm-like variable
         self.state.thk.assign(
             tf.maximum(self.state.thk + dt_use * (self.state.smb - divflux), 0)
         )
 
-        self.ice_thick = self.state.thk.numpy()
+        self.ice_thick = self.state.thk.numpy().astype(np.float64)
 
         # Next step
         self.t += dt_use
