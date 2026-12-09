@@ -66,7 +66,9 @@ def build_velocity_data_loss(
         )
 
         @tf.function(reduce_retracing=True, jit_compile=False)
-        def velocity_data_loss(U: tf.Tensor, V: tf.Tensor, y_batch: tf.Tensor) -> tf.Tensor:
+        def velocity_data_loss(
+            U: tf.Tensor, V: tf.Tensor, y_batch: tf.Tensor
+        ) -> tf.Tensor:
             Ut = tf.cast(y_batch[..., 0], U.dtype)
             Vt = tf.cast(y_batch[..., 1], V.dtype)
             return tf.reduce_mean(huber(Ut, U) + huber(Vt, V))
@@ -96,8 +98,13 @@ def build_tfrecord_datasets_for_nz(
     tfrecord_root = Path(tfrecord_root)
     metadata = load_metadata(tfrecord_root)
 
-    if "example_shapes_by_nz" not in metadata or str(nz) not in metadata["example_shapes_by_nz"]:
-        raise ValueError(f"TFRecord metadata at {tfrecord_root} has no entry for Nz={nz}.")
+    if (
+        "example_shapes_by_nz" not in metadata
+        or str(nz) not in metadata["example_shapes_by_nz"]
+    ):
+        raise ValueError(
+            f"TFRecord metadata at {tfrecord_root} has no entry for Nz={nz}."
+        )
 
     shapes = metadata["example_shapes_by_nz"][str(nz)]
     H, W, Cx = shapes["x"]
@@ -137,6 +144,7 @@ def build_tfrecord_datasets_for_nz(
         val_ds=val_ds,
     )
 
+
 def _anchor_loss(current_vars, ref_vars, eps: float = 1e-12):
     if not current_vars:
         return tf.constant(0.0, dtype=tf.float32)
@@ -146,10 +154,7 @@ def _anchor_loss(current_vars, ref_vars, eps: float = 1e-12):
         tf.reduce_mean(tf.square(tf.cast(v, dtype) - tf.cast(v0, dtype)))
         for v, v0 in zip(current_vars, ref_vars)
     ]
-    ref_vals = [
-        tf.reduce_mean(tf.square(tf.cast(v0, dtype)))
-        for v0 in ref_vars
-    ]
+    ref_vals = [tf.reduce_mean(tf.square(tf.cast(v0, dtype))) for v0 in ref_vars]
 
     diff_mean = tf.add_n(diff_vals) / tf.cast(len(diff_vals), dtype)
     ref_mean = tf.add_n(ref_vals) / tf.cast(len(ref_vals), dtype)

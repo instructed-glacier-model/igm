@@ -3,6 +3,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 import tensorflow as tf
 from collections.abc import Sequence
 
+
 def _as_list(x):
     if isinstance(x, str):
         return [x]
@@ -17,6 +18,7 @@ def cell_area_like(dx: tf.Tensor, like: tf.Tensor) -> tf.Tensor:
     """
     dx = tf.cast(dx, like.dtype)
     return tf.ones_like(like, dtype=like.dtype) * (dx * dx)
+
 
 def masked_integral(x: tf.Tensor, mask: tf.Tensor, dx: tf.Tensor) -> tf.Tensor:
     """
@@ -34,11 +36,13 @@ def masked_area(mask: tf.Tensor, dx: tf.Tensor, like: tf.Tensor) -> tf.Tensor:
     return masked_integral(one, tf.cast(mask, tf.bool), dx)
 
 
-def _safe_loss_scale(value: tf.Tensor, dtype: tf.dtypes.DType, floor: float = 1e-6) -> tf.Tensor:
+def _safe_loss_scale(
+    value: tf.Tensor, dtype: tf.dtypes.DType, floor: float = 1e-6
+) -> tf.Tensor:
     value = tf.cast(value, dtype)
     return tf.maximum(tf.abs(value), tf.cast(floor, dtype))
 
-    
+
 def _initialize_inverted_fields(cfg, state, dtype) -> set[str]:
     """
     Only initialize fields that are actually inverted for.
@@ -46,8 +50,7 @@ def _initialize_inverted_fields(cfg, state, dtype) -> set[str]:
     network's input stack is dtype-homogeneous.
     """
     inverted = {
-        str(item["name"])
-        for item in cfg.assimilations.field_inversion.variables
+        str(item["name"]) for item in cfg.assimilations.field_inversion.variables
     }
 
     # These are not inversion variables, just cast once for consistency.
@@ -68,15 +71,13 @@ def _initialize_inverted_fields(cfg, state, dtype) -> set[str]:
         state.thk = tf.convert_to_tensor(thk0, dtype=dtype)
 
     if "tau_ref" in inverted:
-        state.tau_ref = (
-            tf.ones_like(state.usurf, dtype=dtype)
-            * tf.cast(cfg.processes.iceflow.physics.sliding.tau_ref, dtype)
+        state.tau_ref = tf.ones_like(state.usurf, dtype=dtype) * tf.cast(
+            cfg.processes.iceflow.physics.sliding.tau_ref, dtype
         )
 
     if "arrhenius" in inverted:
-        state.arrhenius = (
-            tf.ones_like(state.usurf, dtype=dtype)
-            * tf.cast(cfg.processes.iceflow.physics.viscosity.arrhenius, dtype)
+        state.arrhenius = tf.ones_like(state.usurf, dtype=dtype) * tf.cast(
+            cfg.processes.iceflow.physics.viscosity.arrhenius, dtype
         )
 
     # convert dtype on any other input fields to avoid dtype mismatch
@@ -87,24 +88,28 @@ def _initialize_inverted_fields(cfg, state, dtype) -> set[str]:
 
     return inverted
 
-def initial_thickness(
-    s,                 # surface elevation [m], shape (Ny, Nx)
-    u, v,              # surface velocities (same shape), units set by speed_units
-    mask,              # boolean ice mask (True = ice)
-    dx, dy,            # grid spacing [m]
-    *,
-    speed_units="m/yr",   # "m/s" or "m/yr"
-    A=1e-24,              # Pa^-3 s^-1 (tune 1e-24 .. 5e-24)
-    n=3,
-    rho=917.0, g=9.81,
-    kappa=0.8,            # surface->depth-avg factor
-    slope_floor=1e-3,     # dimensionless slope floor
-    U0=100.0,             # m/yr threshold for blending
-    L=5000.0,             # [m] distance length scale
-    smooth_sigma_cells=2, # Gaussian sigma in grid cells
-    Hmin=10.0, Hmax=3000.0
-):
 
+def initial_thickness(
+    s,  # surface elevation [m], shape (Ny, Nx)
+    u,
+    v,  # surface velocities (same shape), units set by speed_units
+    mask,  # boolean ice mask (True = ice)
+    dx,
+    dy,  # grid spacing [m]
+    *,
+    speed_units="m/yr",  # "m/s" or "m/yr"
+    A=1e-24,  # Pa^-3 s^-1 (tune 1e-24 .. 5e-24)
+    n=3,
+    rho=917.0,
+    g=9.81,
+    kappa=0.8,  # surface->depth-avg factor
+    slope_floor=1e-3,  # dimensionless slope floor
+    U0=100.0,  # m/yr threshold for blending
+    L=5000.0,  # [m] distance length scale
+    smooth_sigma_cells=2,  # Gaussian sigma in grid cells
+    Hmin=10.0,
+    Hmax=3000.0,
+):
     """
     Computes an initial thickness field by blending between:
     1) SIA-based thickness (reliable where speed is high, but can be very wrong where speed is low or surface slope is shallow)
@@ -118,10 +123,14 @@ def initial_thickness(
     mask = np.asarray(mask)
 
     if s.shape != u.shape or s.shape != v.shape:
-        raise ValueError(f"initial_thickness: s, u, v must have the same shape. Got {s.shape}, {u.shape}, {v.shape}.")
+        raise ValueError(
+            f"initial_thickness: s, u, v must have the same shape. Got {s.shape}, {u.shape}, {v.shape}."
+        )
 
     if not (np.isfinite(dx) and np.isfinite(dy) and dx > 0.0 and dy > 0.0):
-        raise ValueError(f"initial_thickness: dx and dy must be finite and > 0. Got dx={dx}, dy={dy}.")
+        raise ValueError(
+            f"initial_thickness: dx and dy must be finite and > 0. Got dx={dx}, dy={dy}."
+        )
 
     if not (np.isfinite(A) and A > 0.0):
         raise ValueError(f"initial_thickness: A must be finite and > 0. Got A={A}.")
@@ -140,7 +149,9 @@ def initial_thickness(
     if not np.all(np.isfinite(s)):
         finite_s = np.isfinite(s)
         if not np.any(finite_s):
-            raise ValueError("initial_thickness: surface elevation 's' is entirely non-finite.")
+            raise ValueError(
+                "initial_thickness: surface elevation 's' is entirely non-finite."
+            )
         # nearest-neighbor fill for non-finite cells
         _, inds = distance_transform_edt(~finite_s, return_indices=True)
         s = s[tuple(inds)]
@@ -158,7 +169,9 @@ def initial_thickness(
     # tiny positive speed used ONLY to replace non-finite values (and to protect denominators)
     eps_speed = 1e-12  # m/s ~ 3e-5 m/yr
     speed = np.where(np.isfinite(speed), speed, eps_speed)
-    speed = np.where(speed > 0.0, speed, 0.0)  # keep true zeros if present (stagnant ice is allowed)
+    speed = np.where(
+        speed > 0.0, speed, 0.0
+    )  # keep true zeros if present (stagnant ice is allowed)
 
     # --- surface slope |∇s|
     ds_dy, ds_dx = np.gradient(s, dy, dx)
@@ -171,10 +184,14 @@ def initial_thickness(
     # --- SIA-based thickness (depth-avg speed ~ k H^{n+1} slope^n)
     k = (2.0 * A / (n + 2.0)) * (rho * g) ** n
     if not (np.isfinite(k) and k > 0.0):
-        raise ValueError(f"initial_thickness: computed k must be finite and > 0. Got k={k} (check A, n, rho, g).")
+        raise ValueError(
+            f"initial_thickness: computed k must be finite and > 0. Got k={k} (check A, n, rho, g)."
+        )
 
     slope_n = np.power(slope, n)
-    slope_n = np.where(np.isfinite(slope_n), slope_n, np.inf)  # if it blows up, ratio->0 below
+    slope_n = np.where(
+        np.isfinite(slope_n), slope_n, np.inf
+    )  # if it blows up, ratio->0 below
 
     denom = k * slope_n
     # protect against denom <= 0 or non-finite; force safe denom so divide won't yield NaN/inf
@@ -234,6 +251,8 @@ def initial_thickness(
     H0[~mask] = 0.0
 
     if np.any(np.isnan(H0)):
-        raise ValueError("initial_thickness: NaN values encountered in computed thickness (after safety checks).")
+        raise ValueError(
+            "initial_thickness: NaN values encountered in computed thickness (after safety checks)."
+        )
 
     return H0

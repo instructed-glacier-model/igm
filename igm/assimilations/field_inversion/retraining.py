@@ -152,9 +152,7 @@ class RetrainStepRunner:
                 self.replay_data_loss_fn(U_rep, V_rep, replay_y),
                 self.dtype,
             )
-            total = total + self.w_replay_data * (
-                replay_data / self.replay_data_scale
-            )
+            total = total + self.w_replay_data * (replay_data / self.replay_data_scale)
 
             replay_phys = tf.zeros((), dtype=self.dtype)
             if self.replay_phys_enabled:
@@ -209,7 +207,9 @@ def _build_pretrained_anchor_snapshot(network: tf.keras.Model) -> list[tf.Variab
     ]
 
 
-def _build_replay_runtime(cfg, settings: ReplaySettings, enable_replay: bool) -> ReplayRuntime:
+def _build_replay_runtime(
+    cfg, settings: ReplaySettings, enable_replay: bool
+) -> ReplayRuntime:
     data_loss_fn = build_velocity_data_loss(
         loss_type=settings.data_loss_type,
         huber_delta=settings.data_loss_huber_delta,
@@ -333,7 +333,9 @@ def _current_inputs_from_da_state(cfg, state, da) -> tf.Tensor:
     return build_current_inputs(cfg, state)
 
 
-def _evaluate_local_physics_loss(retr: RetrainingRuntime, current_inputs: tf.Tensor) -> tf.Tensor:
+def _evaluate_local_physics_loss(
+    retr: RetrainingRuntime, current_inputs: tf.Tensor
+) -> tf.Tensor:
     U, V = retr.shared_mapping.get_UV(current_inputs)
     return tf.cast(retr.training_physics_cost_fn(U, V, current_inputs), U.dtype)
 
@@ -360,7 +362,9 @@ def run_retraining_phase(cfg, state, da) -> None:
     current_inputs = _current_inputs_from_da_state(cfg, state, da)
 
     dtype = retr.shared_network.trainable_variables[0].dtype
-    local_phys_before = tf.cast(_evaluate_local_physics_loss(retr, current_inputs), dtype)
+    local_phys_before = tf.cast(
+        _evaluate_local_physics_loss(retr, current_inputs), dtype
+    )
     replay_val_data_before, replay_val_phys_before = _evaluate_replay_validation(retr)
 
     retr.local_phys_scale.assign(_safe_loss_scale(local_phys_before, dtype))
@@ -401,15 +405,14 @@ def run_retraining_phase(cfg, state, da) -> None:
                 replay_y,
             )
         else:
-            total, local_phys, replay_data, replay_phys, anchor = step_fn(current_inputs)
+            total, local_phys, replay_data, replay_phys, anchor = step_fn(
+                current_inputs
+            )
 
         if (
             step == 1
             or step == retr.settings.steps
-            or (
-                retr.settings.log_freq > 0
-                and step % retr.settings.log_freq == 0
-            )
+            or (retr.settings.log_freq > 0 and step % retr.settings.log_freq == 0)
         ):
             replay_val_data, replay_val_phys = _evaluate_replay_validation(retr)
             rec = {
@@ -433,7 +436,9 @@ def run_retraining_phase(cfg, state, da) -> None:
             )
 
     current_inputs = _current_inputs_from_da_state(cfg, state, da)
-    local_phys_after = tf.cast(_evaluate_local_physics_loss(retr, current_inputs), dtype)
+    local_phys_after = tf.cast(
+        _evaluate_local_physics_loss(retr, current_inputs), dtype
+    )
     replay_val_data_after, replay_val_phys_after = _evaluate_replay_validation(retr)
 
     history["local_phys_after"] = float(local_phys_after.numpy())

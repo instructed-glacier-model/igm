@@ -18,9 +18,12 @@ hopefully can be removed in the future once we have a more flexible + robust ene
 
 """
 
-def get_cost_fn(cfg: DictConfig, state: State) -> Callable[[tf.Tensor, tf.Tensor, tf.Tensor], tf.Tensor]:
-    cfg_unified  = cfg.processes.iceflow.unified
-    cfg_physics  = cfg.processes.iceflow.physics
+
+def get_cost_fn(
+    cfg: DictConfig, state: State
+) -> Callable[[tf.Tensor, tf.Tensor, tf.Tensor], tf.Tensor]:
+    cfg_unified = cfg.processes.iceflow.unified
+    cfg_physics = cfg.processes.iceflow.physics
     cfg_numerics = cfg.processes.iceflow.numerics
 
     Nz = int(cfg_numerics.Nz)
@@ -36,7 +39,9 @@ def get_cost_fn(cfg: DictConfig, state: State) -> Callable[[tf.Tensor, tf.Tensor
     for i, nm in enumerate(net_inputs):
         key = nm.lower()
         if key in net_idx:
-            raise ValueError(f"Duplicate input name in cfg.processes.iceflow.unified.inputs: '{nm}'")
+            raise ValueError(
+                f"Duplicate input name in cfg.processes.iceflow.unified.inputs: '{nm}'"
+            )
         net_idx[key] = i
 
     expected_C = len(net_inputs)
@@ -63,7 +68,7 @@ def get_cost_fn(cfg: DictConfig, state: State) -> Callable[[tf.Tensor, tf.Tensor
             key = nm.lower()
             if key in net_idx:
                 i = net_idx[key]
-                chans.append(input_net[..., i:i+1])
+                chans.append(input_net[..., i : i + 1])
             else:
                 if key == "dx":
                     chans.append(const_chan(dX0))
