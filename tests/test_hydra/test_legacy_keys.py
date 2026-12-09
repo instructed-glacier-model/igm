@@ -72,7 +72,7 @@ def test_message_lists_all_offenders():
     msg = str(excinfo.value)
     assert "init_slidingco" in msg
     assert "exp_glen" in msg
-    assert "PARAM_CHANGE.md" in msg
+    assert "transition guide" in msg
 
 
 @pytest.mark.fast

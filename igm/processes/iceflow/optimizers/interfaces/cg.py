@@ -32,8 +32,8 @@ class InterfaceCG(InterfaceOptimizer):
             "iter_max": nbit,
             "alpha_min": u.lbfgs.alpha_min,  # reuse same key for simplicity
             "line_search_method": u.line_search,
-            "print_cost": u.print_cost,
-            "print_cost_freq": u.print_cost_freq,
+            "print_cost": u.display.print_cost,
+            "print_cost_freq": u.display.print_cost_freq,
             "precision": precision,
             "variant": "PR+",
             "restart_every": 50,

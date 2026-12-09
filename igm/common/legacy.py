@@ -5,10 +5,10 @@
 
 """Hard-fail check for legacy parameter names.
 
-Step 2 of the iceflow parameter migration renamed several yaml keys (see
-PARAM_CHANGE.md at the repo root). Rather than silently mapping old keys
-to new ones, we abort at startup with a clear migration table whenever a
-user's yaml still carries any legacy key. This avoids silent
+Step 2 of the iceflow parameter migration renamed several yaml keys (see the
+IGM 3.1 to 3.2 transition guide of the documentation). Rather than silently
+mapping old keys to new ones, we abort at startup with a clear migration table
+whenever a user's yaml still carries any legacy key. This avoids silent
 behaviour changes between releases.
 """
 
@@ -113,5 +113,5 @@ def check_legacy_keys(cfg: DictConfig) -> None:
         "❌ Your config uses parameter names that have been renamed. "
         "Please update your yaml file(s):\n"
         + "\n".join(lines)
-        + "\nSee PARAM_CHANGE.md for the full migration table."
+        + "\nSee the IGM 3.1 to 3.2 transition guide of the documentation."
     )
