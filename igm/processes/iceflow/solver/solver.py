@@ -24,14 +24,14 @@ def get_status(
     init: bool = False,
     distribution_shifted: bool = False,
 ) -> Status:
-    cfg_unified = cfg.processes.iceflow.unified
-    nbit_warmup = cfg_unified.nbit_warmup
+    cfg_iceflow = cfg.processes.iceflow
+    nbit_warmup = cfg_iceflow.nbit_warmup
     retrain_freq = value_at(state.iceflow.retrain_freq, getattr(state, "t", None))
 
     # adaptive_time decides WHEN to retrain: "none" = retrain_freq only,
     # "shift_distribution" = retrain_freq + distribution-shift early trigger,
     # "credit" = per-step input-change accumulator (see credit_tracker.py).
-    cfg_at = getattr(cfg_unified, "adaptive_time", None)
+    cfg_at = getattr(cfg_iceflow, "adaptive_time", None)
     method = (
         str(getattr(cfg_at, "method", "none")).lower() if cfg_at is not None else "none"
     )
@@ -56,7 +56,7 @@ def get_status(
             "Retraining due to distribution shift!"
         )  # temporary measure to make debugging more clear for users
         return Status.DEFAULT
-    # elif state.it > 0 and cfg_unified.mapping == "identity": # in theory, we might want to require solving at each time step for identity
+    # elif state.it > 0 and cfg_iceflow.mapping == "identity": # in theory, we might want to require solving at each time step for identity
     # return Status.DEFAULT
 
     return Status.IDLE
@@ -68,14 +68,15 @@ def should_normalize(cfg: DictConfig) -> bool:
     2. If we are using any type of fixed or none transformation, DO NOT NORMALIZE.
     3. If we are using Sebastian's pretraining, do NOT NORMALIZE.
     """
-    is_network = cfg.processes.iceflow.unified.mapping.lower() == "network"
-    is_fixed_normalization = (
-        cfg.processes.iceflow.unified.normalization.method.lower() in ("fixed", "none")
+    is_network = cfg.processes.iceflow.mapping.lower() == "network"
+    is_fixed_normalization = cfg.processes.iceflow.normalization.method.lower() in (
+        "fixed",
+        "none",
     )
     is_pretraining_SR = bool(
         cfg.get("assimilations") and "pretraining" in cfg.assimilations
     )
-    is_pretrained_GJ = cfg.processes.iceflow.unified.network.pretrained
+    is_pretrained_GJ = cfg.processes.iceflow.network.pretrained
 
     if (
         not is_network
@@ -91,7 +92,7 @@ def should_normalize(cfg: DictConfig) -> bool:
 def solve_iceflow(cfg: DictConfig, state: State, init: bool = False) -> None:
 
     # Get optimizer
-    cfg_unified = cfg.processes.iceflow.unified
+    cfg_iceflow = cfg.processes.iceflow
     optimizer = state.iceflow.optimizer
 
     # Set optimizer parameters
@@ -102,7 +103,7 @@ def solve_iceflow(cfg: DictConfig, state: State, init: bool = False) -> None:
     is_should_normalize = should_normalize(cfg)
 
     distribution_shifted = (
-        is_distribution_shifted(mapping, inputs, init, cfg_unified.retrain_threshold)
+        is_distribution_shifted(mapping, inputs, init, cfg_iceflow.retrain_threshold)
         if is_should_normalize
         else False
     )
@@ -118,7 +119,7 @@ def solve_iceflow(cfg: DictConfig, state: State, init: bool = False) -> None:
     # Adaptive patch selection: train on a subset of patches where the inputs
     # change the most. Applied to INIT/WARM_UP/DEFAULT alike so the optimizer
     # graph is XLA-compiled once on a fixed (bs, ly, lx, C) shape.
-    use_adaptive = bool(getattr(cfg_unified.adaptive_patching, "enabled", False))
+    use_adaptive = bool(getattr(cfg_iceflow.adaptive_patching, "enabled", False))
 
     # Optimize and save cost
     if do_solve and use_adaptive:

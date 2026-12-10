@@ -27,14 +27,14 @@ HARD_CHECKS = (
     "numerics.basis_vertical",
     "numerics.basis_horizontal",
     "physics.sliding.u_ref",
-    "unified.inputs",
+    "inputs",
     "physics.ice_density",
     "physics.gravity_cst",
     "physics.energy_components",
     "physics.sliding.law",
     "physics.sliding.exponent",
     "physics.viscosity.exponent",
-    "unified.network.output_scale",
+    "network.output_scale",
 )
 WARNING_CHECKS = (
     "physics.sliding.regularization",
@@ -139,7 +139,11 @@ class EmulatorArtifact(tf.keras.Model):
         super().__init__(**kwargs)
         self.architecture_name = str(architecture_name)
         self.architecture_params = dict(architecture_params)
-        self.compatibility = dict(compatibility or {})
+        # Older artifacts prefix these paths with the former unified level
+        self.compatibility = {
+            key.removeprefix("unified."): value
+            for key, value in (compatibility or {}).items()
+        }
 
         if core_model is None:
             if self.architecture_name.lower() not in Architectures:
@@ -236,7 +240,7 @@ def validate_emulator_artifact(
     if missing := [path for path, value in saved.items() if value is None]:
         raise ValueError("Missing emulator artifact settings: " + ", ".join(missing))
     current = {path: _config_value(cfg, path) for path in checks}
-    current["unified.inputs"] = list(expected_inputs)
+    current["inputs"] = list(expected_inputs)
     # Energy order is immaterial; input-channel order is part of the model contract.
     for values in (saved, current):
         values["physics.energy_components"] = sorted(

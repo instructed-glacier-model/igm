@@ -220,13 +220,13 @@ def _slab(nbit_init=60, **init_stop):
     state.dX = tf.Variable(tf.ones((Ny, Nx)) * dx)
     state.it = -1
 
-    cfg_unified = cfg.processes.iceflow.unified
-    cfg_unified.nbit_init = nbit_init
-    cfg_unified.network.seed = 0
-    cfg_unified.init_stop.enabled = True
-    cfg_unified.init_stop.freq = FREQ
+    cfg_iceflow = cfg.processes.iceflow
+    cfg_iceflow.nbit_init = nbit_init
+    cfg_iceflow.network.seed = 0
+    cfg_iceflow.init_stop.enabled = True
+    cfg_iceflow.init_stop.freq = FREQ
     for key, value in init_stop.items():
-        cfg_unified.init_stop[key] = value
+        cfg_iceflow.init_stop[key] = value
     return cfg, state
 
 
@@ -292,7 +292,7 @@ def test_display_changes_nothing_but_the_output(tmp_path, monkeypatch, capsys):
 def test_disabled_leaves_the_initial_training_alone(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     cfg, state = _slab()
-    cfg.processes.iceflow.unified.init_stop.enabled = False
+    cfg.processes.iceflow.init_stop.enabled = False
 
     igm.processes.iceflow.initialize(cfg, state)
 
@@ -303,7 +303,7 @@ def test_real_direct_solve(tmp_path, monkeypatch):
     """The reference comes from an actual cg_newton solve (two Newton steps here)."""
     monkeypatch.chdir(tmp_path)
     cfg, state = _slab(nbit_init=20, display=False)
-    cfg.processes.iceflow.unified.init_stop.reference.nbit = 2
+    cfg.processes.iceflow.init_stop.reference.nbit = 2
 
     captured = {}
     solve = init_stop_module.solve_reference
@@ -341,16 +341,16 @@ def test_double_direct_solve_in_a_single_precision_run(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
     cfg, state = _slab(nbit_init=10, display=False)
-    cfg.processes.iceflow.unified.init_stop.reference.nbit = 2
-    cfg.processes.iceflow.unified.init_stop.reference.precision = "double"
+    cfg.processes.iceflow.init_stop.reference.nbit = 2
+    cfg.processes.iceflow.init_stop.reference.precision = "double"
     reference, criterion = _reference_of(cfg, state, monkeypatch)
 
     # the same direct solve in a double run (identity mapping: no network needed)
     cfg_double, state_double = _slab(nbit_init=1, display=False)
     cfg_double.processes.iceflow.numerics.precision = "double"
-    cfg_double.processes.iceflow.unified.mapping = "identity"
-    cfg_double.processes.iceflow.unified.init_stop.enabled = False
-    cfg_double.processes.iceflow.unified.init_stop.reference.nbit = 2
+    cfg_double.processes.iceflow.mapping = "identity"
+    cfg_double.processes.iceflow.init_stop.enabled = False
+    cfg_double.processes.iceflow.init_stop.reference.nbit = 2
     igm.processes.iceflow.initialize(cfg_double, state_double)
     reference_double = reference_module.solve_reference(
         cfg_double,
@@ -376,7 +376,7 @@ def _check_cfg_args(**overrides):
 
     from omegaconf import OmegaConf
 
-    cfg_unified = OmegaConf.create(
+    cfg_iceflow = OmegaConf.create(
         {
             "mapping": "network",
             "adaptive_patching": {"enabled": False},
@@ -389,8 +389,8 @@ def _check_cfg_args(**overrides):
             },
         }
     )
-    cfg_unified = OmegaConf.merge(cfg_unified, overrides)
-    cfg = OmegaConf.create({"processes": {"iceflow": {"unified": cfg_unified}}})
+    cfg_iceflow = OmegaConf.merge(cfg_iceflow, overrides)
+    cfg = OmegaConf.create({"processes": {"iceflow": cfg_iceflow}})
     optimizer = SimpleNamespace(name="adam", halt=SimpleNamespace(freq=1))
     state = SimpleNamespace(iceflow=SimpleNamespace(optimizer=optimizer))
     return cfg, state
@@ -429,7 +429,7 @@ def test_the_last_check_sees_the_final_network(tmp_path, monkeypatch, optimizer)
     cfg, state = _slab(
         nbit_init=30, target_grounded=0.0, target_floating=0.0, patience=0, freq=1
     )
-    cfg.processes.iceflow.unified.optimizer = optimizer
+    cfg.processes.iceflow.optimizer = optimizer
 
     igm.processes.iceflow.initialize(cfg, state)
 

@@ -21,31 +21,30 @@ processes:
         law: weertman
         exponent: 1.0
         u_ref: 1.0
-    unified:
-      bcs: [periodic_ns, periodic_we]
-      optimizer: lbfgs
-      nbit_init: 2000
-      line_search: armijo
-      network:
-        pretrained: False
-      halt:
-        freq: 1
-        success:
-          - criterion: rel_tol
-            metric: cost
-            rel_tol:
-              tol: 1e-8
-          - criterion: rel_tol
-            metric: u
-            rel_tol:
-              tol: 1e-8
-        failure:
-          - criterion: nan
-            metric: u
-          - criterion: inf
-            metric: u
-      display:
-        print_cost: True
+    bcs: [periodic_ns, periodic_we]
+    optimizer: lbfgs
+    nbit_init: 2000
+    line_search: armijo
+    network:
+      pretrained: False
+    halt:
+      freq: 1
+      success:
+        - criterion: rel_tol
+          metric: cost
+          rel_tol:
+            tol: 1e-8
+        - criterion: rel_tol
+          metric: u
+          rel_tol:
+            tol: 1e-8
+      failure:
+        - criterion: nan
+          metric: u
+        - criterion: inf
+          metric: u
+    display:
+      print_cost: True
     numerics:
       Nz: 2
       basis_vertical: molho

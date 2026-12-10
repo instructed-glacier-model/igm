@@ -30,16 +30,16 @@ def mapping_args_for_model(
     just needs the surrounding BCs / Nz / output_scale / precision.
     """
     cfg_numerics = cfg.processes.iceflow.numerics
-    cfg_unified = cfg.processes.iceflow.unified
+    cfg_iceflow = cfg.processes.iceflow
 
     state.iceflow_model = model
-    bcs = init_bcs(cfg, state, cfg_unified.bcs)
+    bcs = init_bcs(cfg, state, cfg_iceflow.bcs)
 
     return {
         "bcs": bcs,
         "network": state.iceflow_model,
         "Nz": cfg_numerics.Nz,
-        "output_scale": float(cfg_unified.network.output_scale),
+        "output_scale": float(cfg_iceflow.network.output_scale),
         "precision": cfg_numerics.precision,
     }
 
@@ -48,13 +48,13 @@ class InterfaceNetwork(InterfaceMapping):
     @staticmethod
     def get_mapping_args(cfg: DictConfig, state: State) -> Dict[str, Any]:
         cfg_numerics = cfg.processes.iceflow.numerics
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
 
-        if cfg_unified.network.pretrained:
-            pretrained_path = cfg_unified.network.pretrained_path
+        if cfg_iceflow.network.pretrained:
+            pretrained_path = cfg_iceflow.network.pretrained_path
             if not pretrained_path:
                 raise ValueError(
-                    "❌ processes.iceflow.unified.network.pretrained is true but "
+                    "❌ processes.iceflow.network.pretrained is true but "
                     "network.pretrained_path is empty. Set it to an emulator shipped "
                     "with igm (dahunet.keras, dahunet_mini.keras, dahunet_micro.keras, "
                     "dahunet_edu.keras, or a legacy folder such as "
@@ -65,7 +65,7 @@ class InterfaceNetwork(InterfaceMapping):
             )
             if legacy_path is not None:
                 iceflow_model = load_legacy_emulator(
-                    legacy_path, cfg, cfg_unified.inputs
+                    legacy_path, cfg, cfg_iceflow.inputs
                 )
             else:
                 dtype = normalize_precision(cfg_numerics.precision)
@@ -76,7 +76,7 @@ class InterfaceNetwork(InterfaceMapping):
                 iceflow_model = load_emulator_artifact(
                     pretrained_path,
                     cfg=cfg,
-                    expected_inputs=cfg_unified.inputs,
+                    expected_inputs=cfg_iceflow.inputs,
                 )
         else:
             # Apply the requested precision before constructing a new model.
@@ -92,14 +92,14 @@ class InterfaceNetwork(InterfaceMapping):
             # deterministic GPU kernels. Without op-determinism, non-deterministic
             # conv/reduction atomics make the ill-conditioned inversion diverge run to
             # run even at a fixed seed. null keeps the previous fresh-randomness path.
-            seed = cfg_unified.network.get("seed", None)
+            seed = cfg_iceflow.network.get("seed", None)
             if seed is not None:
                 tf.config.experimental.enable_op_determinism()
                 tf.keras.utils.set_random_seed(int(seed))
 
-            nb_inputs = len(cfg_unified.inputs)
+            nb_inputs = len(cfg_iceflow.inputs)
 
-            arch_name = str(cfg_unified.network.architecture).lower()
+            arch_name = str(cfg_iceflow.network.architecture).lower()
             if arch_name not in Architectures:
                 raise ValueError(
                     f"Unknown network architecture: {arch_name}. "
@@ -108,10 +108,10 @@ class InterfaceNetwork(InterfaceMapping):
 
             arch_cls = Architectures[arch_name]
             iceflow_model = arch_cls(
-                input_names=list(cfg_unified.inputs),
+                input_names=list(cfg_iceflow.inputs),
                 Nz=int(cfg_numerics.Nz),
                 network_params=build_network_params(
-                    cfg_unified.network, arch_cls, precision=cfg_numerics.precision
+                    cfg_iceflow.network, arch_cls, precision=cfg_numerics.precision
                 ),
             )
 
@@ -120,7 +120,7 @@ class InterfaceNetwork(InterfaceMapping):
             if cfg.get("assimilations") and "pretraining" in cfg.assimilations:
                 iceflow_model.input_normalizer = None
             else:
-                method = str(cfg_unified.normalization.method)
+                method = str(cfg_iceflow.normalization.method)
                 if method not in NormalizationsDict:
                     raise ValueError(f"Unknown normalizing method: {method}")
                 normalizing_class = NormalizationsDict[method]
@@ -128,22 +128,22 @@ class InterfaceNetwork(InterfaceMapping):
                 if method == "adaptive":
                     normalizing_layer = normalizing_class(nb_inputs)
                 elif method == "fixed":
-                    fixed = cfg_unified.normalization.fixed
+                    fixed = cfg_iceflow.normalization.fixed
                     missing = [
                         k
-                        for k in cfg_unified.inputs
+                        for k in cfg_iceflow.inputs
                         if k not in fixed.inputs_offsets
                         or k not in fixed.inputs_variances
                     ]
                     if missing:
                         raise ValueError(
                             f"Fixed normalization has no scale for input(s) {missing}; add them "
-                            "to processes.iceflow.unified.normalization.fixed.inputs_offsets "
+                            "to processes.iceflow.normalization.fixed.inputs_offsets "
                             "and inputs_variances."
                         )
                     normalizing_layer = normalizing_class(
-                        {k: fixed.inputs_offsets[k] for k in cfg_unified.inputs},
-                        {k: fixed.inputs_variances[k] for k in cfg_unified.inputs},
+                        {k: fixed.inputs_offsets[k] for k in cfg_iceflow.inputs},
+                        {k: fixed.inputs_variances[k] for k in cfg_iceflow.inputs},
                     )
                 else:
                     normalizing_layer = normalizing_class()
@@ -152,12 +152,12 @@ class InterfaceNetwork(InterfaceMapping):
 
         state.iceflow_model = iceflow_model
 
-        if cfg_unified.network.fp16_inference:
+        if cfg_iceflow.network.fp16_inference:
             # fp16 gradients underflow: forward runs only, nothing that trains or
             # differentiates through the network (retraining, assimilations)
-            nbits = [cfg_unified[k] for k in ("nbit", "nbit_init", "nbit_warmup")]
+            nbits = [cfg_iceflow[k] for k in ("nbit", "nbit_init", "nbit_warmup")]
             if (
-                not cfg_unified.network.pretrained
+                not cfg_iceflow.network.pretrained
                 or cfg.get("assimilations")
                 or max(nbits) > 0
             ):
@@ -173,12 +173,12 @@ class InterfaceNetwork(InterfaceMapping):
                 )
             core.set_inference_precision("float16")
 
-        bcs = init_bcs(cfg, state, cfg_unified.bcs)
+        bcs = init_bcs(cfg, state, cfg_iceflow.bcs)
 
         return {
             "bcs": bcs,
             "network": state.iceflow_model,
             "Nz": cfg_numerics.Nz,
-            "output_scale": float(cfg_unified.network.output_scale),
+            "output_scale": float(cfg_iceflow.network.output_scale),
             "precision": cfg_numerics.precision,
         }

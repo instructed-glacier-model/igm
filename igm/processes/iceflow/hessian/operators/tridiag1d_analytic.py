@@ -85,7 +85,7 @@ class Tridiag1DAnalyticOperator(Tridiag1DADOperator):
             )
 
         self._input_indices: Dict[str, int] = {
-            name: i for i, name in enumerate(cfg.processes.iceflow.unified.inputs)
+            name: i for i, name in enumerate(cfg.processes.iceflow.inputs)
         }
         self._viscosity = None
         self._sliding = None

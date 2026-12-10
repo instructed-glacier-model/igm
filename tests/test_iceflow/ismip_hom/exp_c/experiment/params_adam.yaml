@@ -21,26 +21,25 @@ processes:
         law: weertman
         exponent: 1.0
         u_ref: 1.0
-    unified:
-      bcs: [periodic_ns, periodic_we]
-      optimizer: adam
-      nbit_init: 15000
-      network:
-        pretrained: False
-      halt:
-        freq: 1
-        success:
-          - criterion: patience
-            metric: cost
-            patience:
-              patience: 1000
-        failure:
-          - criterion: nan
-            metric: u
-          - criterion: inf
-            metric: u
-      display:
-        print_cost: True
+    bcs: [periodic_ns, periodic_we]
+    optimizer: adam
+    nbit_init: 15000
+    network:
+      pretrained: False
+    halt:
+      freq: 1
+      success:
+        - criterion: patience
+          metric: cost
+          patience:
+            patience: 1000
+      failure:
+        - criterion: nan
+          metric: u
+        - criterion: inf
+          metric: u
+    display:
+      print_cost: True
     numerics:
       Nz: 2
       basis_vertical: molho

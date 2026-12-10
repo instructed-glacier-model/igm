@@ -3,6 +3,7 @@
 # Copyright (C) 2021-2025 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 import os
+import sys
 
 import tensorflow as tf
 
@@ -21,9 +22,15 @@ from igm.common import (
     check_incompatilities_in_parameters_file,
 )
 from igm.common.aliases import load_aliases_from_core_cfg
+from igm.common.legacy import (
+    check_legacy_keys,
+    upgrade_unified_config,
+    upgrade_unified_overrides,
+)
 
 from pathlib import Path
 from omegaconf import DictConfig, OmegaConf
+from hydra.core.hydra_config import HydraConfig
 from hydra.utils import get_original_cwd  # , to_absolute_path
 import hydra
 import json
@@ -63,18 +70,22 @@ def _configure_gpus(cfg: DictConfig) -> bool:
         return False
 
 
+def main() -> None:
+    """Run IGM, accepting the deprecated processes.iceflow.unified overrides."""
+    sys.argv = upgrade_unified_overrides(sys.argv)
+    run()
+
+
 @hydra.main(version_base=None, config_path="conf", config_name="config")
-def main(cfg: DictConfig) -> None:
+def run(cfg: DictConfig) -> None:
 
-    # Reject pre-step-2 parameter names before doing any work, so the user
-    # sees a clear migration message rather than a downstream Hydra error.
-    from igm.common.legacy import check_legacy_keys
-
+    # Move deprecated parameters up and reject legacy ones before doing any work
+    upgrade_unified_config(cfg, HydraConfig.get().overrides.task)
     check_legacy_keys(cfg)
 
     # fp16_inference: let XLA fall back to a default conv algorithm when autotuning
     # runs out of memory, instead of failing (must be set before XLA compiles).
-    if cfg.processes.iceflow.unified.network.fp16_inference:
+    if cfg.processes.iceflow.network.fp16_inference:
         flag = "--xla_gpu_strict_conv_algorithm_picker=false"
         os.environ["XLA_FLAGS"] = f"{os.environ.get('XLA_FLAGS', '')} {flag}".strip()
 

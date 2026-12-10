@@ -18,7 +18,7 @@ from .interface import InterfaceOptimizer, Status
 
 class InterfaceSSESOAP(InterfaceOptimizer):
     """
-    Config block expected under ``processes.iceflow.unified.ss_esoap``:
+    Config block expected under ``processes.iceflow.ss_esoap``:
 
         lr: 3.0e-4            # base learning rate
         lr_init: 1.0e-3       # learning rate during INIT / WARM_UP
@@ -52,9 +52,9 @@ class InterfaceSSESOAP(InterfaceOptimizer):
         map: Mapping,
     ) -> Dict[str, Any]:
 
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         cfg_numerics = cfg.processes.iceflow.numerics
-        cfg_opt = cfg_unified.ss_esoap
+        cfg_opt = cfg_iceflow.ss_esoap
 
         if isinstance(map, MappingDataAssimilation):
             lr = cfg.assimilations.field_inversion.optimization.learning_rate
@@ -85,15 +85,15 @@ class InterfaceSSESOAP(InterfaceOptimizer):
             "lr_auto_drop_patience": cfg_opt.lr_auto_drop_patience,
             "lr_auto_drop_warmup": cfg_opt.lr_auto_drop_warmup,
             "lr_auto_drop_rel_improvement": cfg_opt.lr_auto_drop_rel_improvement,
-            "iter_max": value_at(cfg_unified.nbit),
-            "print_cost": cfg_unified.display.print_cost,
-            "print_cost_freq": cfg_unified.display.print_cost_freq,
+            "iter_max": value_at(cfg_iceflow.nbit),
+            "print_cost": cfg_iceflow.display.print_cost,
+            "print_cost_freq": cfg_iceflow.display.print_cost_freq,
             "precision": cfg_numerics.precision,
             "ord_grad_u": cfg_numerics.ord_grad_u,
             "ord_grad_theta": cfg_numerics.ord_grad_theta,
-            "debug_mode": cfg_unified.network.debug_mode,
-            "debug_freq": cfg_unified.network.debug_freq,
-            "batch_size": cfg_unified.data_preparation.patches_per_batch,
+            "debug_mode": cfg_iceflow.network.debug_mode,
+            "debug_freq": cfg_iceflow.network.debug_freq,
+            "batch_size": cfg_iceflow.data_preparation.patches_per_batch,
         }
 
     @staticmethod
@@ -104,17 +104,17 @@ class InterfaceSSESOAP(InterfaceOptimizer):
         t: Optional[float] = None,
     ) -> bool:
 
-        cfg_unified = cfg.processes.iceflow.unified
-        cfg_opt = cfg_unified.ss_esoap
+        cfg_iceflow = cfg.processes.iceflow
+        cfg_opt = cfg_iceflow.ss_esoap
 
         if status == Status.INIT:
-            iter_max = cfg_unified.nbit_init
+            iter_max = cfg_iceflow.nbit_init
             lr = cfg_opt.lr_init
         elif status == Status.WARM_UP:
-            iter_max = cfg_unified.nbit_init
+            iter_max = cfg_iceflow.nbit_init
             lr = cfg_opt.lr_init
         elif status == Status.DEFAULT:
-            iter_max = value_at(cfg_unified.nbit, t)
+            iter_max = value_at(cfg_iceflow.nbit, t)
             lr = cfg_opt.lr
         elif status == Status.IDLE:
             return False

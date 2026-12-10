@@ -24,10 +24,10 @@ def get_cost_fn(
 ) -> Callable[[tf.Tensor, tf.Tensor, tf.Tensor], tf.Tensor]:
     """Create cost function for ice flow optimization."""
 
-    cfg_unified = cfg.processes.iceflow.unified
+    cfg_iceflow = cfg.processes.iceflow
 
     energy_components = get_energy_components(cfg)
-    input_names = tuple(cfg_unified.inputs)
+    input_names = tuple(cfg_iceflow.inputs)
     idx_thk = input_names.index("thk")
     idx_usurf = input_names.index("usurf")
     rho_ratio = (
@@ -38,7 +38,7 @@ def get_cost_fn(
     def _cost_fn_impl(U: tf.Tensor, V: tf.Tensor, input: tf.Tensor) -> tf.Tensor:
         """Cost function from velocity fields and inputs."""
         energy = iceflow_energy_UV(
-            inputs_names=tuple(cfg_unified.inputs),
+            inputs_names=tuple(cfg_iceflow.inputs),
             inputs=input,
             U=U,
             V=V,

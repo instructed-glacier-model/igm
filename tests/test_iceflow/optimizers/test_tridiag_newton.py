@@ -123,7 +123,6 @@ def test_tridiag1d_analytic_q1_ssa_hessian_matches_exact_autodiff():
         {
             "processes": {
                 "iceflow": {
-                    "method": "unified",
                     "physics": {
                         "energy_components": ["viscosity", "gravity", "sliding"],
                         "ice_density": 910.0,
@@ -152,9 +151,7 @@ def test_tridiag1d_analytic_q1_ssa_hessian_matches_exact_autodiff():
                         "basis_vertical": "ssa",
                         "Nz": 1,
                     },
-                    "unified": {
-                        "inputs": ["thk", "usurf", "arrhenius", "tau_ref", "dX"]
-                    },
+                    "inputs": ["thk", "usurf", "arrhenius", "tau_ref", "dX"],
                 }
             }
         }
@@ -217,7 +214,6 @@ def test_scalar_q1_ssa_system_matches_full_igm_energy_and_bands():
         {
             "processes": {
                 "iceflow": {
-                    "method": "unified",
                     "physics": {
                         "energy_components": [
                             "viscosity",
@@ -251,16 +247,14 @@ def test_scalar_q1_ssa_system_matches_full_igm_energy_and_bands():
                         "basis_vertical": "ssa",
                         "Nz": 1,
                     },
-                    "unified": {
-                        "inputs": [
-                            "thk",
-                            "usurf",
-                            "arrhenius",
-                            "tau_ref",
-                            "dX",
-                            "water_level",
-                        ]
-                    },
+                    "inputs": [
+                        "thk",
+                        "usurf",
+                        "arrhenius",
+                        "tau_ref",
+                        "dX",
+                        "water_level",
+                    ],
                 }
             }
         }
@@ -414,10 +408,8 @@ def test_tridiag_newton_operator_dispatch_rejects_2d_mapping():
             "processes": {
                 "iceflow": {
                     "numerics": {"precision": "double"},
-                    "unified": {
-                        "tridiag_newton": {
-                            "probe_mode": "fd",
-                        }
+                    "tridiag_newton": {
+                        "probe_mode": "fd",
                     },
                 }
             }
@@ -447,7 +439,6 @@ def _marine_flowline(law, grounding_line):
         {
             "processes": {
                 "iceflow": {
-                    "method": "unified",
                     "physics": {
                         "energy_components": ["viscosity", "gravity", "sliding"],
                         "ice_density": rho_ice,
@@ -475,7 +466,7 @@ def _marine_flowline(law, grounding_line):
                         "basis_vertical": "ssa",
                         "Nz": 1,
                     },
-                    "unified": {"inputs": inputs_names},
+                    "inputs": inputs_names,
                 }
             }
         }

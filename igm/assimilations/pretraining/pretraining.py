@@ -118,7 +118,7 @@ def initialize(cfg, state):
         f"micro_bs={micro_bs} accum_steps={accum_steps}"
     )
 
-    inputs = tuple(cfg_iceflow.unified.inputs)
+    inputs = tuple(cfg_iceflow.inputs)
     Nz = int(cfg_iceflow.numerics.Nz)
     datasets = build_tfrecord_datasets_for_nz(
         Path(cfg_pretraining.data_dir),

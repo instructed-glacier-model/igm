@@ -50,7 +50,7 @@ water_level:
   include:
     Type: boolean
     Units: dimless
-    Description: "If True, fill `state.water_level` with the uniform `value` (a sea or lake level). If False (default), the domain has no ocean: `state.water_level` is filled with the \"no ocean\" level (-1e6 m), so nothing floats and lsurf = topg (right for mountain glaciers and for sub-zero synthetic beds such as ISMIP-HOM). A `water_level` variable in the input file takes precedence over both. With an ocean, also list water_level in processes.iceflow.unified.inputs."
+    Description: "If True, fill `state.water_level` with the uniform `value` (a sea or lake level). If False (default), the domain has no ocean: `state.water_level` is filled with the \"no ocean\" level (-1e6 m), so nothing floats and lsurf = topg (right for mountain glaciers and for sub-zero synthetic beds such as ISMIP-HOM). A `water_level` variable in the input file takes precedence over both. With an ocean, also list water_level in processes.iceflow.inputs."
   value:
     Type: float
     Units: m

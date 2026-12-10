@@ -45,7 +45,7 @@ def iceflow_config() -> DictConfig:
     # The conf tree includes assimilations/pretraining, which would skip the ice flow
     cfg.assimilations = {}
     cfg.processes.iceflow.numerics.merge_with(NUMERICS)
-    cfg.processes.iceflow.unified.merge_with(EMULATOR)
+    cfg.processes.iceflow.merge_with(EMULATOR)
     return cfg
 
 

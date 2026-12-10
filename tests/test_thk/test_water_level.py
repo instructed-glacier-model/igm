@@ -145,9 +145,8 @@ def test_iceflow_warns_about_an_ocean_missing_from_its_inputs():
             {
                 "processes": {
                     "iceflow": {
-                        "method": "unified",
                         "numerics": {"Nz": 2},
-                        "unified": {"inputs": inputs},
+                        "inputs": inputs,
                         "physics": {
                             "viscosity": {"arrhenius": 78.0, "enhancement_factor": 1.0},
                             "sliding": {"tau_ref": 0.1, "use_mask_gr": False},
@@ -166,7 +165,7 @@ def test_iceflow_warns_about_an_ocean_missing_from_its_inputs():
         warnings.simplefilter("error")
         initialize_iceflow_fields(cfg(["thk", "usurf"]), state(None))  # no ocean
         initialize_iceflow_fields(cfg(["thk", "usurf", "water_level"]), state(0.0))
-    with pytest.warns(UserWarning, match="processes.iceflow.unified.inputs"):
+    with pytest.warns(UserWarning, match="processes.iceflow.inputs"):
         initialize_iceflow_fields(cfg(["thk", "usurf"]), state(0.0))
 
 

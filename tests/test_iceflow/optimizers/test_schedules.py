@@ -34,15 +34,13 @@ def _cfg(nbit=5, lr=1.0e-3, retrain_freq=5):
         {
             "processes": {
                 "iceflow": {
-                    "unified": {
-                        "nbit_init": 300,
-                        "nbit_warmup": -1,
-                        "nbit": nbit,
-                        "retrain_freq": retrain_freq,
-                        "adam": {"lr": lr, "lr_init": 2.0e-3},
-                        "ss_esoap": {"lr": 1.0e-3, "lr_init": 3.0e-4},
-                        "cg_newton": {"damping": 1.0e-6},
-                    }
+                    "nbit_init": 300,
+                    "nbit_warmup": -1,
+                    "nbit": nbit,
+                    "retrain_freq": retrain_freq,
+                    "adam": {"lr": lr, "lr_init": 2.0e-3},
+                    "ss_esoap": {"lr": 1.0e-3, "lr_init": 3.0e-4},
+                    "cg_newton": {"damping": 1.0e-6},
                 }
             }
         }
@@ -116,7 +114,7 @@ def test_adam_reads_the_lr_schedule_of_the_retrains(lr, t, expected):
 
 def _state(cfg, it, t):
     """The state get_status reads, with retrain_freq parsed as at initialisation."""
-    retrain_freq = parse_schedule(cfg.processes.iceflow.unified.retrain_freq)
+    retrain_freq = parse_schedule(cfg.processes.iceflow.retrain_freq)
     return SimpleNamespace(
         it=it, t=tf.Variable(t), iceflow=SimpleNamespace(retrain_freq=retrain_freq)
     )

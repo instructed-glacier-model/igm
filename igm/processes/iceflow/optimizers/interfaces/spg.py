@@ -54,7 +54,7 @@ def _spg_path(cfg: DictConfig, map: Mapping) -> str:
         and OmegaConf.select(cfg, da_path, default=None) is not None
     ):
         return da_path
-    return "processes.iceflow.unified.spg"
+    return "processes.iceflow.spg"
 
 
 class InterfaceSPG(InterfaceOptimizer):
@@ -66,7 +66,7 @@ class InterfaceSPG(InterfaceOptimizer):
         cost_fn: Callable[[tf.Tensor, tf.Tensor, tf.Tensor], tf.Tensor],
         map: Mapping,
     ) -> Dict[str, Any]:
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         cfg_numerics = cfg.processes.iceflow.numerics
         spg_path = _spg_path(cfg, map)
 
@@ -75,11 +75,11 @@ class InterfaceSPG(InterfaceOptimizer):
                 _select(
                     cfg,
                     "assimilations.field_inversion.optimization.nbitmax",
-                    value_at(cfg_unified.nbit),
+                    value_at(cfg_iceflow.nbit),
                 )
             )
         else:
-            iter_max = int(value_at(cfg_unified.nbit))
+            iter_max = int(value_at(cfg_iceflow.nbit))
 
         halt_args = InterfaceHalt.get_halt_args(cfg)
         halt = Halt(**halt_args)
@@ -103,13 +103,13 @@ class InterfaceSPG(InterfaceOptimizer):
             "bb_variant": str(_select(cfg, f"{spg_path}.bb_variant", "alternating")),
             "step_tol": float(_select(cfg, f"{spg_path}.step_tol", 0.0)),
             "use_da_display": bool(_select(cfg, f"{spg_path}.use_da_display", True)),
-            "print_cost": cfg_unified.display.print_cost,
-            "print_cost_freq": cfg_unified.display.print_cost_freq,
+            "print_cost": cfg_iceflow.display.print_cost,
+            "print_cost_freq": cfg_iceflow.display.print_cost_freq,
             "precision": cfg_numerics.precision,
             "ord_grad_u": cfg_numerics.ord_grad_u,
             "ord_grad_theta": cfg_numerics.ord_grad_theta,
-            "debug_mode": cfg_unified.network.debug_mode,
-            "debug_freq": cfg_unified.network.debug_freq,
+            "debug_mode": cfg_iceflow.network.debug_mode,
+            "debug_freq": cfg_iceflow.network.debug_freq,
         }
 
     @staticmethod
@@ -119,11 +119,11 @@ class InterfaceSPG(InterfaceOptimizer):
         optimizer: Optimizer,
         t: Optional[float] = None,
     ) -> bool:
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         spg_path = _spg_path(cfg, optimizer.map)
 
         if status == Status.INIT:
-            iter_max = int(cfg_unified.nbit_init)
+            iter_max = int(cfg_iceflow.nbit_init)
             alpha0 = float(
                 _select(
                     cfg,
@@ -132,7 +132,7 @@ class InterfaceSPG(InterfaceOptimizer):
                 )
             )
         elif status == Status.WARM_UP:
-            iter_max = int(cfg_unified.nbit_init)
+            iter_max = int(cfg_iceflow.nbit_init)
             alpha0 = float(
                 _select(
                     cfg,
@@ -141,7 +141,7 @@ class InterfaceSPG(InterfaceOptimizer):
                 )
             )
         elif status == Status.DEFAULT:
-            iter_max = int(value_at(cfg_unified.nbit, t))
+            iter_max = int(value_at(cfg_iceflow.nbit, t))
             alpha0 = float(_select(cfg, f"{spg_path}.alpha0", 1.0))
         elif status == Status.IDLE:
             return False

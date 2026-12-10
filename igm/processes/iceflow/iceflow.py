@@ -39,24 +39,8 @@ class Iceflow:
     pass
 
 
-def check_iceflow_method(cfg: DictConfig) -> None:
-    """Only the unified method remains; refuse the removed ones explicitly."""
-    method = str(cfg.processes.iceflow.method).lower()
-    if method != "unified":
-        raise ValueError(
-            f"❌ processes.iceflow.method='{method}' is no longer available: the "
-            "emulated, solved and diagnostic methods have been removed, and "
-            "'unified' is the only ice-flow method.\n"
-            "Set processes.iceflow.method: unified (or drop the key) and configure "
-            "the solver under processes.iceflow.unified (mapping, optimizer, nbit, "
-            "network, ...)."
-        )
-
-
 def initialize(cfg: DictConfig, state: State) -> None:
     """Initialize the iceflow module."""
-
-    check_iceflow_method(cfg)
 
     # Make sure this function is only called once
     if getattr(state, "iceflow_initialized", False):
@@ -88,26 +72,26 @@ def initialize(cfg: DictConfig, state: State) -> None:
     # Initialize ice-flow fields: U, V, tau_ref, arrhenius
     initialize_iceflow_fields(cfg, state)
 
-    cfg_unified = cfg.processes.iceflow.unified
+    cfg_iceflow = cfg.processes.iceflow
 
     # Parameters that may be schedules over model time
-    check_schedule(cfg_unified.nbit, "nbit", is_count, "non-negative integers")
-    if cfg_unified.optimizer == "sequential":
-        for cfg_stage in cfg_unified.sequential.stages:
+    check_schedule(cfg_iceflow.nbit, "nbit", is_count, "non-negative integers")
+    if cfg_iceflow.optimizer == "sequential":
+        for cfg_stage in cfg_iceflow.sequential.stages:
             if "nbit" in cfg_stage:
                 check_schedule(
                     cfg_stage.nbit, "sequential nbit", is_count, "non-negative integers"
                 )
     check_schedule(
-        cfg_unified.retrain_freq, "retrain_freq", is_count, "non-negative integers"
+        cfg_iceflow.retrain_freq, "retrain_freq", is_count, "non-negative integers"
     )
-    check_schedule(cfg_unified.adam.lr, "adam.lr", is_positive, "positive numbers")
+    check_schedule(cfg_iceflow.adam.lr, "adam.lr", is_positive, "positive numbers")
 
     # Parsed once, as it is read at every time step
-    state.iceflow.retrain_freq = parse_schedule(cfg_unified.retrain_freq)
+    state.iceflow.retrain_freq = parse_schedule(cfg_iceflow.retrain_freq)
 
     # Drift detection needs running input statistics; otherwise it is never computed.
-    cfg_at = getattr(cfg_unified, "adaptive_time", None)
+    cfg_at = getattr(cfg_iceflow, "adaptive_time", None)
     at_method = (
         str(getattr(cfg_at, "method", "none")).lower() if cfg_at is not None else "none"
     )
@@ -119,21 +103,21 @@ def initialize(cfg: DictConfig, state: State) -> None:
         )
 
     # Initialize mapping
-    mapping_name = cfg_unified.mapping
+    mapping_name = cfg_iceflow.mapping
     mapping_args = InterfaceMappings[mapping_name].get_mapping_args(cfg, state)
     mapping = Mappings[mapping_name](**mapping_args)
     state.iceflow.mapping = mapping
 
     # Initialize optimizer
     cost_fn = get_cost_fn(cfg, state)
-    optimizer_name = cfg_unified.optimizer
+    optimizer_name = cfg_iceflow.optimizer
     optimizer_args = InterfaceOptimizers[optimizer_name].get_optimizer_args(
         cfg=cfg,
         cost_fn=cost_fn,
         map=mapping,
     )
     if "batch_size" in optimizer_args:
-        framesizemax = cfg_unified.data_preparation.framesizemax
+        framesizemax = cfg_iceflow.data_preparation.framesizemax
         ny, nx = int(state.thk.shape[0]), int(state.thk.shape[1])
         sy, sx = patch_grid(ny, nx, framesizemax)
         num_patches = sy * sx
@@ -163,26 +147,26 @@ def initialize(cfg: DictConfig, state: State) -> None:
     evaluator_params = EvaluatorParams(**evaluator_params_args)
     state.iceflow.evaluator_params = evaluator_params
 
-    if mapping_name == "network" and cfg_unified.network.print_summary:
+    if mapping_name == "network" and cfg_iceflow.network.print_summary:
         fieldin_dict = {
             name: tf.convert_to_tensor(getattr(state, name))
-            for name in cfg_unified.inputs
+            for name in cfg_iceflow.inputs
         }
         print_model_with_inputs_detailed(
             model=state.iceflow_model,
             input_data=fieldin_dict,
-            cfg_inputs=cfg_unified.inputs,
-            normalization_method=cfg_unified.normalization.method,
+            cfg_inputs=cfg_iceflow.inputs,
+            normalization_method=cfg_iceflow.normalization.method,
         )
 
     # Stop the initial training on its error against a direct solve (optional)
-    if cfg_unified.init_stop.enabled:
+    if cfg_iceflow.init_stop.enabled:
         init_stop = InitStop.from_cfg(cfg, state)
 
     # Solve once
     solve_iceflow(cfg, state, init=True)
 
-    if cfg_unified.init_stop.enabled:
+    if cfg_iceflow.init_stop.enabled:
         init_stop.finish()
 
     # Evaluate once

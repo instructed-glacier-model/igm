@@ -15,6 +15,7 @@ import pytest
 from omegaconf import OmegaConf
 
 from igm.processes.iceflow.networks.artifacts import (
+    EmulatorArtifact,
     validate_emulator_artifact,
     capture_artifact_compatibility,
     HARD_CHECKS,
@@ -50,7 +51,7 @@ def _cfg(
                         "basis_horizontal": basis_horizontal,
                     },
                     "physics": {"sliding": {"u_ref": u_ref}},
-                    "unified": {"inputs": inputs},
+                    "inputs": inputs,
                 }
             }
         },
@@ -74,7 +75,7 @@ def test_nz_mismatch_raises():
 @pytest.mark.unit
 def test_channel_order_mismatch_raises():
     wrong_order = ["thk", "usurf", "tau_ref", "arrhenius", "dX"]
-    with pytest.raises(ValueError, match=r"unified.inputs"):
+    with pytest.raises(ValueError, match=r"inputs: artifact="):
         validate_emulator_artifact(
             _artifact(2, _INPUTS), _cfg(2, wrong_order), wrong_order
         )
@@ -83,7 +84,7 @@ def test_channel_order_mismatch_raises():
 @pytest.mark.unit
 def test_channel_set_mismatch_raises():
     wrong_set = ["thk", "usurf", "arrhenius", "slidingco", "dX"]
-    with pytest.raises(ValueError, match=r"unified.inputs"):
+    with pytest.raises(ValueError, match=r"inputs: artifact="):
         validate_emulator_artifact(_artifact(2, _INPUTS), _cfg(2, wrong_set), wrong_set)
 
 
@@ -134,7 +135,7 @@ def test_hard_mismatch_raises(path):
     OmegaConf.update(cfg.processes.iceflow, path, changed)
     with pytest.raises(ValueError, match=path):
         validate_emulator_artifact(
-            _artifact(2, _INPUTS), cfg, cfg.processes.iceflow.unified.inputs
+            _artifact(2, _INPUTS), cfg, cfg.processes.iceflow.inputs
         )
 
 
@@ -189,7 +190,7 @@ def test_excluded_settings_do_not_change_compatibility():
     cfg = _cfg(2, _INPUTS)
     cfg.processes.iceflow.numerics.vert_spacing = 99
     cfg.processes.iceflow.physics.sliding.use_mask_gr = True
-    cfg.processes.iceflow.unified.bcs = ["frozen_bed"]
+    cfg.processes.iceflow.bcs = ["frozen_bed"]
     validate_emulator_artifact(_artifact(2, _INPUTS), cfg, _INPUTS)
 
 
@@ -209,6 +210,19 @@ def test_public_artifact_loads_and_roundtrips(name, tmp_path):
     restored = load_emulator_artifact(saved, cfg, _INPUTS)
     assert dict(restored.compatibility) == dict(model.compatibility)
     np.testing.assert_array_equal(restored(x).numpy(), before)
+
+
+def test_artifact_with_the_former_unified_keys_validates():
+    cfg = _cfg(2, _INPUTS, u_ref=100)
+    config = load_emulator_artifact("dahunet_micro.keras", cfg, _INPUTS).get_config()
+    former = ("inputs", "network.output_scale")
+    config["compatibility"] = {
+        f"unified.{key}" if key in former else key: value
+        for key, value in config["compatibility"].items()
+    }
+    model = EmulatorArtifact.from_config(config)
+    assert dict(model.compatibility) == capture_artifact_compatibility(cfg)
+    validate_emulator_artifact(model, cfg, _INPUTS)
 
 
 @pytest.mark.unit
@@ -236,8 +250,8 @@ def test_pretrained_without_path_raises():
     from igm.processes.iceflow.mappings.interfaces.network import InterfaceNetwork
 
     cfg = _cfg(2, _INPUTS)
-    cfg.processes.iceflow.unified.network.pretrained = True
-    cfg.processes.iceflow.unified.network.pretrained_path = ""
+    cfg.processes.iceflow.network.pretrained = True
+    cfg.processes.iceflow.network.pretrained_path = ""
     with pytest.raises(ValueError, match="pretrained_path is empty"):
         InterfaceNetwork.get_mapping_args(cfg, state=None)
 

@@ -38,26 +38,26 @@ def run_igm(
     argv = [
         "igm_run.py",
         f"+experiment=params_{experiment_optimizer}",
-        f"processes.iceflow.unified.mapping={mapping}",
-        f"processes.iceflow.unified.optimizer={optimizer}",
+        f"processes.iceflow.mapping={mapping}",
+        f"processes.iceflow.optimizer={optimizer}",
     ]
 
     if optimizer == "cg_newton":
         argv.extend(
             [
                 "processes.iceflow.numerics.precision=double",
-                "processes.iceflow.unified.cg_newton.hvp_mode=banded",
-                "processes.iceflow.unified.cg_newton.probe_mode=autodiff",
-                "processes.iceflow.unified.cg_newton.hvp_verify=false",
-                "processes.iceflow.unified.cg_newton.preconditioner=barotropic_multigrid",
-                "processes.iceflow.unified.cg_newton.multigrid.smoother_weight=0.5",
-                "processes.iceflow.unified.cg_newton.damping=1e-15",
-                "processes.iceflow.unified.cg_newton.damping_adaptive=false",
-                "processes.iceflow.unified.cg_newton.cg_tol=1e-8",
-                "processes.iceflow.unified.cg_newton.cg_max_iter=300",
-                "processes.iceflow.unified.nbit_init=40",
+                "processes.iceflow.cg_newton.hvp_mode=banded",
+                "processes.iceflow.cg_newton.probe_mode=autodiff",
+                "processes.iceflow.cg_newton.hvp_verify=false",
+                "processes.iceflow.cg_newton.preconditioner=barotropic_multigrid",
+                "processes.iceflow.cg_newton.multigrid.smoother_weight=0.5",
+                "processes.iceflow.cg_newton.damping=1e-15",
+                "processes.iceflow.cg_newton.damping_adaptive=false",
+                "processes.iceflow.cg_newton.cg_tol=1e-8",
+                "processes.iceflow.cg_newton.cg_max_iter=300",
+                "processes.iceflow.nbit_init=40",
                 (
-                    "processes.iceflow.unified.halt.success="
+                    "processes.iceflow.halt.success="
                     "[{criterion:rel_initial,metric:grad_theta_norm,"
                     "rel_initial:{tol:1e-8,ord:id}}]"
                 ),
@@ -73,7 +73,7 @@ def run_igm(
     argv.append(f"hydra.run.dir={path_run_dir}")
 
     if mapping == "identity":
-        argv.append("processes.iceflow.unified.adam.lr_init=0.9")
+        argv.append("processes.iceflow.adam.lr_init=0.9")
 
     monkeypatch.setattr(sys, "argv", argv)
     tf.random.set_seed(RANDOM_SEED)

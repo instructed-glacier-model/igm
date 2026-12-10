@@ -47,7 +47,7 @@ def _cfg(law, u_ref, exponent):
                             "exponent": exponent,
                         }
                     },
-                    "unified": {"inputs": inputs},
+                    "inputs": inputs,
                 }
             }
         },

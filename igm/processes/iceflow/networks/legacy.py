@@ -7,7 +7,7 @@
 
 A legacy emulator is a folder holding ``model.h5`` and ``fieldin.dat`` (the
 bundled ``pinnbp_*`` folders in ``networks/pretrained``). It is selected with
-``processes.iceflow.unified.network.pretrained_path``, like a ``.keras``
+``processes.iceflow.network.pretrained_path``, like a ``.keras``
 artifact.
 """
 

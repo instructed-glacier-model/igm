@@ -24,7 +24,7 @@ class InterfaceMuon(InterfaceOptimizer):
         cost_fn: Callable[[tf.Tensor, tf.Tensor, tf.Tensor], tf.Tensor],
         map: Mapping,
     ) -> Dict[str, Any]:
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         cfg_numerics = cfg.processes.iceflow.numerics
 
         halt = Halt(**InterfaceHalt.get_halt_args(cfg))
@@ -33,13 +33,13 @@ class InterfaceMuon(InterfaceOptimizer):
             "cost_fn": cost_fn,
             "map": map,
             "halt": halt,
-            "lr": cfg_unified.muon.lr,
-            "momentum": cfg_unified.muon.momentum,
-            "ns_steps": cfg_unified.muon.ns_steps,
-            "lr_1d": cfg_unified.muon.lr_1d,
-            "iter_max": value_at(cfg_unified.nbit),
-            "print_cost": cfg_unified.display.print_cost,
-            "print_cost_freq": cfg_unified.display.print_cost_freq,
+            "lr": cfg_iceflow.muon.lr,
+            "momentum": cfg_iceflow.muon.momentum,
+            "ns_steps": cfg_iceflow.muon.ns_steps,
+            "lr_1d": cfg_iceflow.muon.lr_1d,
+            "iter_max": value_at(cfg_iceflow.nbit),
+            "print_cost": cfg_iceflow.display.print_cost,
+            "print_cost_freq": cfg_iceflow.display.print_cost_freq,
             "precision": cfg_numerics.precision,
             "ord_grad_u": cfg_numerics.ord_grad_u,
             "ord_grad_theta": cfg_numerics.ord_grad_theta,
@@ -49,18 +49,18 @@ class InterfaceMuon(InterfaceOptimizer):
     def set_optimizer_params(
         cfg: DictConfig, status: Status, optimizer: Optimizer, t: Optional[float] = None
     ) -> bool:
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
 
-        lr = cfg_unified.muon.lr
+        lr = cfg_iceflow.muon.lr
 
         if status == Status.INIT or status == Status.WARM_UP:
-            iter_max = cfg_unified.nbit_init
+            iter_max = cfg_iceflow.nbit_init
         elif status == Status.DEFAULT:
-            iter_max = value_at(cfg_unified.nbit, t)
+            iter_max = value_at(cfg_iceflow.nbit, t)
         elif status == Status.IDLE:
             return False
         else:
-            iter_max = value_at(cfg_unified.nbit, t)
+            iter_max = value_at(cfg_iceflow.nbit, t)
 
         optimizer.update_parameters(iter_max=iter_max, lr=lr)
 

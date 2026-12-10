@@ -72,11 +72,11 @@ class InterfaceDataAssimilation(InterfaceMapping):
                 "❌ Data assimilation currently expects a MappingNetwork as the base mapping."
             )
 
-        fieldin_names = cfg.processes.iceflow.unified.inputs
+        fieldin_names = cfg.processes.iceflow.inputs
         field_to_channel = {name: i for i, name in enumerate(fieldin_names)}
 
         return {
-            "bcs": init_bcs(cfg, state, cfg.processes.iceflow.unified.bcs),
+            "bcs": init_bcs(cfg, state, cfg.processes.iceflow.bcs),
             "network": base_mapping.network,
             "Nz": base_mapping.Nz,
             "output_scale": base_mapping.output_scale,

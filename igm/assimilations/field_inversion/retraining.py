@@ -222,7 +222,7 @@ def _build_replay_runtime(
     datasets = build_tfrecord_datasets_for_nz(
         settings.data_dir,
         nz=Nz,
-        inputs=tuple(str(x) for x in cfg.processes.iceflow.unified.inputs),
+        inputs=tuple(str(x) for x in cfg.processes.iceflow.inputs),
         batch_size=settings.batch_size,
         compression="GZIP",
         shuffle_buffer=settings.shuffle_buffer,

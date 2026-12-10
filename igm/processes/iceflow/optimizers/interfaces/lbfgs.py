@@ -26,13 +26,13 @@ class InterfaceLBFGS(InterfaceOptimizer):
         map: Mapping,
     ) -> Dict[str, Any]:
 
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         cfg_numerics = cfg.processes.iceflow.numerics
 
         if isinstance(map, MappingDataAssimilation):
             nbit = cfg.assimilations.field_inversion.optimization.nbitmax
         else:
-            nbit = value_at(cfg_unified.nbit)
+            nbit = value_at(cfg_iceflow.nbit)
 
         halt_args = InterfaceHalt.get_halt_args(cfg)
         halt = Halt(**halt_args)
@@ -41,17 +41,17 @@ class InterfaceLBFGS(InterfaceOptimizer):
             "cost_fn": cost_fn,
             "map": map,
             "halt": halt,
-            "line_search_method": cfg_unified.line_search,
+            "line_search_method": cfg_iceflow.line_search,
             "iter_max": nbit,
-            "alpha_min": cfg_unified.lbfgs.alpha_min,
-            "memory": cfg_unified.lbfgs.memory,
-            "print_cost": cfg_unified.display.print_cost,
-            "print_cost_freq": cfg_unified.display.print_cost_freq,
+            "alpha_min": cfg_iceflow.lbfgs.alpha_min,
+            "memory": cfg_iceflow.lbfgs.memory,
+            "print_cost": cfg_iceflow.display.print_cost,
+            "print_cost_freq": cfg_iceflow.display.print_cost_freq,
             "precision": cfg_numerics.precision,
             "ord_grad_u": cfg_numerics.ord_grad_u,
             "ord_grad_theta": cfg_numerics.ord_grad_theta,
-            "debug_mode": cfg_unified.network.debug_mode,
-            "debug_freq": cfg_unified.network.debug_freq,
+            "debug_mode": cfg_iceflow.network.debug_mode,
+            "debug_freq": cfg_iceflow.network.debug_freq,
         }
 
     @staticmethod
@@ -62,20 +62,20 @@ class InterfaceLBFGS(InterfaceOptimizer):
         t: Optional[float] = None,
     ) -> bool:
 
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
 
         if status == Status.INIT:
-            iter_max = cfg_unified.nbit_init
+            iter_max = cfg_iceflow.nbit_init
         elif status == Status.WARM_UP:
-            iter_max = cfg_unified.nbit_init
+            iter_max = cfg_iceflow.nbit_init
         elif status == Status.DEFAULT:
-            iter_max = value_at(cfg_unified.nbit, t)
+            iter_max = value_at(cfg_iceflow.nbit, t)
         elif status == Status.IDLE:
             return False
         else:
             raise ValueError(f"❌ Unknown optimizer status: <{status.name}>.")
 
-        alpha_min = cfg_unified.lbfgs.alpha_min
+        alpha_min = cfg_iceflow.lbfgs.alpha_min
 
         optimizer.update_parameters(iter_max=iter_max, alpha_min=alpha_min)
 

@@ -31,13 +31,13 @@ class InterfaceGaussNewton(InterfaceOptimizer):
         cost_fn: Callable[[tf.Tensor, tf.Tensor, tf.Tensor], tf.Tensor],
         map: Mapping,
     ) -> GaussNewtonOperator:
-        unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         numerics = cfg.processes.iceflow.numerics
-        gauss_newton = unified.gauss_newton
+        gauss_newton = cfg_iceflow.gauss_newton
         if getattr(map, "name", "") != "network":
             raise ValueError(
                 "gauss_newton is a network-weight optimizer and requires "
-                "unified.mapping=network."
+                "processes.iceflow.mapping=network."
             )
 
         return GaussNewtonOperator(
@@ -56,13 +56,13 @@ class InterfaceGaussNewton(InterfaceOptimizer):
         map: Mapping,
         operator: GaussNewtonOperator,
     ) -> tuple[Preconditioner, str]:
-        unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         numerics = cfg.processes.iceflow.numerics
-        gauss_newton = unified.gauss_newton
+        gauss_newton = cfg_iceflow.gauss_newton
         requested_preconditioner = str(gauss_newton.preconditioner).lower()
         preconditioner_name = requested_preconditioner
         if requested_preconditioner == "auto":
-            architecture = str(unified.network.architecture).lower()
+            architecture = str(cfg_iceflow.network.architecture).lower()
             preconditioner_name = "nystrom" if architecture == "dahunet" else "identity"
             if gauss_newton.print_timing:
                 print(
@@ -98,9 +98,9 @@ class InterfaceGaussNewton(InterfaceOptimizer):
         cost_fn: Callable[[tf.Tensor, tf.Tensor, tf.Tensor], tf.Tensor],
         map: Mapping,
     ) -> Dict[str, Any]:
-        unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         numerics = cfg.processes.iceflow.numerics
-        gauss_newton = unified.gauss_newton
+        gauss_newton = cfg_iceflow.gauss_newton
         operator = InterfaceGaussNewton._build_operator(cfg, cost_fn, map)
         preconditioner, preconditioner_name = (
             InterfaceGaussNewton._build_preconditioner(cfg, map, operator)
@@ -110,15 +110,15 @@ class InterfaceGaussNewton(InterfaceOptimizer):
             "cost_fn": cost_fn,
             "map": map,
             "halt": Halt(**InterfaceHalt.get_halt_args(cfg)),
-            "iter_max": value_at(unified.nbit),
-            "print_cost": unified.display.print_cost,
-            "print_cost_freq": unified.display.print_cost_freq,
+            "iter_max": value_at(cfg_iceflow.nbit),
+            "print_cost": cfg_iceflow.display.print_cost,
+            "print_cost_freq": cfg_iceflow.display.print_cost_freq,
             "precision": numerics.precision,
             "ord_grad_u": numerics.ord_grad_u,
             "ord_grad_theta": numerics.ord_grad_theta,
             "print_timing": gauss_newton.print_timing,
-            "debug_mode": unified.network.debug_mode,
-            "debug_freq": unified.network.debug_freq,
+            "debug_mode": cfg_iceflow.network.debug_mode,
+            "debug_freq": cfg_iceflow.network.debug_freq,
             "cg_max_iter": gauss_newton.cg_max_iter,
             "operator": operator,
             "preconditioner_obj": preconditioner,
@@ -149,11 +149,11 @@ class InterfaceGaussNewton(InterfaceOptimizer):
         optimizer: Optimizer,
         t: Optional[float] = None,
     ) -> bool:
-        unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         if status in (Status.INIT, Status.WARM_UP):
-            iter_max = unified.nbit_init
+            iter_max = cfg_iceflow.nbit_init
         elif status == Status.DEFAULT:
-            iter_max = value_at(unified.nbit, t)
+            iter_max = value_at(cfg_iceflow.nbit, t)
         elif status == Status.IDLE:
             return False
         else:

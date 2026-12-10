@@ -423,7 +423,7 @@ def select_patches(cfg: DictConfig, state: State, inputs: tf.Tensor):
     The `inputs` argument (the pre-split regular-grid tensor) is accepted but
     unused; we slice patches directly from the cached full field.
     """
-    cfg_ap = cfg.processes.iceflow.unified.adaptive_patching
+    cfg_ap = cfg.processes.iceflow.adaptive_patching
 
     def _get(key, default):
         try:

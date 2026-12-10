@@ -30,7 +30,7 @@ class InterfaceIdentity(InterfaceMapping):
         U_guess = tf.zeros((1, Nz, Ny, Nx), dtype=dtype)
         V_guess = tf.zeros((1, Nz, Ny, Nx), dtype=dtype)
 
-        bcs = init_bcs(cfg, state, cfg.processes.iceflow.unified.bcs)
+        bcs = init_bcs(cfg, state, cfg.processes.iceflow.bcs)
 
         return {
             "bcs": bcs,

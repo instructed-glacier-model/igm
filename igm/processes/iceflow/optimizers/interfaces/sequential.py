@@ -19,8 +19,8 @@ class InterfaceSequential(InterfaceOptimizer):
     @staticmethod
     def _merge_cfg_stage(cfg: DictConfig, cfg_stage: DictConfig) -> DictConfig:
         cfg_updated = cfg.copy()
-        cfg_updated.processes.iceflow.unified = OmegaConf.merge(
-            cfg_updated.processes.iceflow.unified, cfg_stage
+        cfg_updated.processes.iceflow = OmegaConf.merge(
+            cfg_updated.processes.iceflow, cfg_stage
         )
         return cfg_updated
 
@@ -33,11 +33,11 @@ class InterfaceSequential(InterfaceOptimizer):
         # Lazy import to avoid circular imports
         from .. import InterfaceOptimizers, Optimizers
 
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         cfg_numerics = cfg.processes.iceflow.numerics
 
         optimizers = []
-        for cfg_stage in cfg_unified.sequential.stages:
+        for cfg_stage in cfg_iceflow.sequential.stages:
             optimizer_name = cfg_stage.optimizer.lower()
 
             cfg_merged = InterfaceSequential._merge_cfg_stage(cfg, cfg_stage)
@@ -51,8 +51,8 @@ class InterfaceSequential(InterfaceOptimizer):
             "cost_fn": cost_fn,
             "map": map,
             "optimizers": optimizers,
-            "print_cost": cfg_unified.display.print_cost,
-            "print_cost_freq": cfg_unified.display.print_cost_freq,
+            "print_cost": cfg_iceflow.display.print_cost,
+            "print_cost_freq": cfg_iceflow.display.print_cost_freq,
             "precision": cfg_numerics.precision,
             "ord_grad_u": cfg_numerics.ord_grad_u,
             "ord_grad_theta": cfg_numerics.ord_grad_theta,
@@ -71,10 +71,10 @@ class InterfaceSequential(InterfaceOptimizer):
         if status == Status.IDLE:
             return False
 
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
 
         for optimizer_stage, cfg_stage in zip(
-            optimizer.optimizers, cfg_unified.sequential.stages
+            optimizer.optimizers, cfg_iceflow.sequential.stages
         ):
             optimizer_name = cfg_stage.optimizer.lower()
 

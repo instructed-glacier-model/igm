@@ -83,8 +83,8 @@ class InitStopDisplay:
 
     def setup(self, cfg: DictConfig) -> None:
         """The settings, before the direct solve."""
-        cfg_unified = cfg.processes.iceflow.unified
-        cfg_init_stop = cfg_unified.init_stop
+        cfg_iceflow = cfg.processes.iceflow
+        cfg_init_stop = cfg_iceflow.init_stop
         cfg_reference = cfg_init_stop.reference
         self._targets = (
             float(cfg_init_stop.target_grounded),
@@ -93,7 +93,7 @@ class InitStopDisplay:
         if not self.enabled:
             return
 
-        preconditioner = cfg_unified.cg_newton.preconditioner
+        preconditioner = cfg_iceflow.cg_newton.preconditioner
         if int(cfg_init_stop.patience) > 0:
             patience = f"patience {cfg_init_stop.patience}"
         else:
@@ -119,7 +119,7 @@ class InitStopDisplay:
         table.add_row(
             "Checks",
             f"every [{VALUE}]{cfg_init_stop.freq}[/] iterations · {patience} · "
-            f"cap nbit_init = [{VALUE}]{cfg_unified.nbit_init}[/]",
+            f"cap nbit_init = [{VALUE}]{cfg_iceflow.nbit_init}[/]",
         )
 
         self.console.print()

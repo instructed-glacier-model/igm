@@ -23,14 +23,14 @@ def get_energy_components(cfg: DictConfig) -> List[EnergyComponent]:
     # Validate component-conditional inputs.
     # The floating component reads `water_level` from fieldin to detect
     # water-bordering ice cells and to compute the calving-front pressure.
-    unified_inputs = list(cfg.processes.iceflow.unified.inputs)
+    inputs = list(cfg.processes.iceflow.inputs)
 
     if "floating" in cfg_physics.energy_components:
-        if "water_level" not in unified_inputs:
+        if "water_level" not in inputs:
             raise ValueError(
                 "❌ The 'floating' energy component requires 'water_level' in "
-                "cfg.processes.iceflow.unified.inputs. "
-                f"Current inputs: {unified_inputs}. "
+                "cfg.processes.iceflow.inputs. "
+                f"Current inputs: {inputs}. "
                 "Add 'water_level' to that list. The field is populated at "
                 "the inputs phase from `inputs.load_ncdf.water_level` (or the "
                 "equivalent for `local`) when `include: true`; otherwise it "
@@ -43,13 +43,13 @@ def get_energy_components(cfg: DictConfig) -> List[EnergyComponent]:
         law = cfg_physics.sliding.law
         if (
             law in ("budd", "regu_coulomb", "mohr_coulomb")
-            and "effective_pressure" not in unified_inputs
+            and "effective_pressure" not in inputs
         ):
             raise ValueError(
                 f"❌ The '{law}' sliding law "
                 "requires 'effective_pressure' in "
-                "cfg.processes.iceflow.unified.inputs. "
-                f"Current inputs: {unified_inputs}. "
+                "cfg.processes.iceflow.inputs. "
+                f"Current inputs: {inputs}. "
                 "Add 'effective_pressure' to that list. The field can be "
                 "loaded from the input NetCDF, computed by the "
                 "'subglacial_hydrology' process module, or set by another "

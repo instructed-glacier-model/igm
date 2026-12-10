@@ -25,19 +25,19 @@ class InterfaceCGNewton(InterfaceOptimizer):
         map: Mapping,
     ) -> Operator:
         """Build the Hessian operator selected by ``cg_newton.hvp_mode``."""
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         cfg_numerics = cfg.processes.iceflow.numerics
 
         return build_energy_operator(
-            hvp_mode=cfg_unified.cg_newton.hvp_mode,
-            probe_mode=str(getattr(cfg_unified.cg_newton, "probe_mode", "fd")),
+            hvp_mode=cfg_iceflow.cg_newton.hvp_mode,
+            probe_mode=str(getattr(cfg_iceflow.cg_newton, "probe_mode", "fd")),
             basis_vertical=str(cfg_numerics.get("basis_vertical", "")),
             precision=cfg_numerics.precision,
             cost_fn=cost_fn,
             mapping=map,
-            verify_stencil=bool(getattr(cfg_unified.cg_newton, "hvp_verify", False)),
+            verify_stencil=bool(getattr(cfg_iceflow.cg_newton, "hvp_verify", False)),
             owner="cg_newton",
-            probe_batch=cfg_unified.cg_newton.probe_batch,
+            probe_batch=cfg_iceflow.cg_newton.probe_batch,
         )
 
     @staticmethod
@@ -46,9 +46,9 @@ class InterfaceCGNewton(InterfaceOptimizer):
         cost_fn: Callable[[tf.Tensor, tf.Tensor, tf.Tensor], tf.Tensor],
         map: Mapping,
     ) -> Dict[str, Any]:
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         cfg_numerics = cfg.processes.iceflow.numerics
-        cg = cfg_unified.cg_newton
+        cg = cfg_iceflow.cg_newton
 
         halt = Halt(**InterfaceHalt.get_halt_args(cfg))
         operator = InterfaceCGNewton._build_operator(cfg, cost_fn, map)
@@ -57,17 +57,17 @@ class InterfaceCGNewton(InterfaceOptimizer):
             "cost_fn": cost_fn,
             "map": map,
             "halt": halt,
-            "iter_max": value_at(cfg_unified.nbit),
-            "print_cost": cfg_unified.display.print_cost,
-            "print_cost_freq": cfg_unified.display.print_cost_freq,
+            "iter_max": value_at(cfg_iceflow.nbit),
+            "print_cost": cfg_iceflow.display.print_cost,
+            "print_cost_freq": cfg_iceflow.display.print_cost_freq,
             "precision": cfg_numerics.precision,
             "ord_grad_u": cfg_numerics.ord_grad_u,
             "ord_grad_theta": cfg_numerics.ord_grad_theta,
-            "line_search_method": cfg_unified.line_search,
+            "line_search_method": cfg_iceflow.line_search,
             "line_search_compile": cg.get("line_search_compile", False),
             "print_timing": cg.get("print_timing", False),
-            "debug_mode": cfg_unified.network.debug_mode,
-            "debug_freq": cfg_unified.network.debug_freq,
+            "debug_mode": cfg_iceflow.network.debug_mode,
+            "debug_freq": cfg_iceflow.network.debug_freq,
             "cg_max_iter": cg.cg_max_iter,
             "cg_tol": cg.cg_tol,
             "warm_start": cg.warm_start,
@@ -92,20 +92,20 @@ class InterfaceCGNewton(InterfaceOptimizer):
         optimizer: Optimizer,
         t: Optional[float] = None,
     ) -> bool:
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
 
         if status == Status.INIT:
-            iter_max = cfg_unified.nbit_init
+            iter_max = cfg_iceflow.nbit_init
         elif status == Status.WARM_UP:
-            iter_max = cfg_unified.nbit_init
+            iter_max = cfg_iceflow.nbit_init
         elif status == Status.DEFAULT:
-            iter_max = value_at(cfg_unified.nbit, t)
+            iter_max = value_at(cfg_iceflow.nbit, t)
         elif status == Status.IDLE:
             return False
         else:
             raise ValueError(f"❌ Unknown optimizer status: <{status.name}>.")
 
-        damping = cfg_unified.cg_newton.damping
+        damping = cfg_iceflow.cg_newton.damping
         optimizer.update_parameters(iter_max=iter_max, damping=damping)
 
         return True

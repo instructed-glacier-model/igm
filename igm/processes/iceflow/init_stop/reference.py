@@ -3,7 +3,7 @@
 # Copyright (C) 2021-2025 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
-"""The direct solve the initial training is measured against (``unified.init_stop``)."""
+"""The direct solve the initial training is measured against (``init_stop``)."""
 
 import time
 from dataclasses import dataclass
@@ -38,7 +38,7 @@ def surface_speed(U: tf.Tensor, V: tf.Tensor, V_s: tf.Tensor) -> tf.Tensor:
 
 def get_reference_precision(cfg: DictConfig) -> str:
     """Precision of the direct solve: ``init_stop.reference.precision``, or the run's."""
-    precision = cfg.processes.iceflow.unified.init_stop.reference.get("precision")
+    precision = cfg.processes.iceflow.init_stop.reference.get("precision")
     if precision is None:
         return str(cfg.processes.iceflow.numerics.precision)
     return str(precision)
@@ -47,10 +47,10 @@ def get_reference_precision(cfg: DictConfig) -> str:
 def get_reference_cfg(cfg: DictConfig) -> DictConfig:
     """The run's configuration with the ice flow solved directly (identity + cg_newton).
 
-    The solver settings are those of ``unified.cg_newton``, which the network does not use,
+    The solver settings are those of ``cg_newton``, which the network does not use,
     with the CG tolerance and the precision of ``init_stop.reference``.
     """
-    cfg_reference = cfg.processes.iceflow.unified.init_stop.reference
+    cfg_reference = cfg.processes.iceflow.init_stop.reference
 
     halt = {
         "freq": 1,
@@ -81,8 +81,8 @@ def get_reference_cfg(cfg: DictConfig) -> DictConfig:
     }
 
     cfg_reference_run = cfg.copy()
-    cfg_reference_run.processes.iceflow.unified = OmegaConf.merge(
-        cfg_reference_run.processes.iceflow.unified, overrides
+    cfg_reference_run.processes.iceflow = OmegaConf.merge(
+        cfg_reference_run.processes.iceflow, overrides
     )
     cfg_reference_run.processes.iceflow.numerics.precision = get_reference_precision(
         cfg

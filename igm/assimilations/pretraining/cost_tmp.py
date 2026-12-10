@@ -22,25 +22,25 @@ hopefully can be removed in the future once we have a more flexible + robust ene
 def get_cost_fn(
     cfg: DictConfig, state: State
 ) -> Callable[[tf.Tensor, tf.Tensor, tf.Tensor], tf.Tensor]:
-    cfg_unified = cfg.processes.iceflow.unified
+    cfg_iceflow = cfg.processes.iceflow
     cfg_physics = cfg.processes.iceflow.physics
     cfg_numerics = cfg.processes.iceflow.numerics
 
     Nz = int(cfg_numerics.Nz)
 
-    # Defaults when missing from cfg_unified.inputs
+    # Defaults when missing from cfg_iceflow.inputs
     tau_ref0 = float(cfg_physics.sliding.tau_ref)
     arrhenius0 = float(cfg_physics.viscosity.arrhenius)
     dX0 = 90.0
 
     # Network input schema (single-channel per name, order matters)
-    net_inputs = tuple(str(x) for x in cfg_unified.inputs)
+    net_inputs = tuple(str(x) for x in cfg_iceflow.inputs)
     net_idx: Dict[str, int] = {}
     for i, nm in enumerate(net_inputs):
         key = nm.lower()
         if key in net_idx:
             raise ValueError(
-                f"Duplicate input name in cfg.processes.iceflow.unified.inputs: '{nm}'"
+                f"Duplicate input name in cfg.processes.iceflow.inputs: '{nm}'"
             )
         net_idx[key] = i
 
@@ -54,7 +54,7 @@ def get_cost_fn(
         tf.debugging.assert_equal(
             tf.shape(input_net)[-1],
             expected_C,
-            message="input_net channel count must equal len(cfg.processes.iceflow.unified.inputs).",
+            message="input_net channel count must equal len(cfg.processes.iceflow.inputs).",
         )
 
         proto = input_net[..., :1]  # [B,Ny,Nx,1]

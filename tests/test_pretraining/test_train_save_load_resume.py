@@ -205,7 +205,7 @@ def test_train_save_load_resume(
                         "basis_vertical": "Lagrange",
                         "basis_horizontal": "central",
                     },
-                    "unified": {"inputs": list(_INPUT_NAMES)},
+                    "inputs": list(_INPUT_NAMES),
                 }
             }
         },

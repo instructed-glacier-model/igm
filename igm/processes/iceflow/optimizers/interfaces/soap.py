@@ -24,7 +24,7 @@ class InterfaceSOAP(InterfaceOptimizer):
         cost_fn: Callable[[tf.Tensor, tf.Tensor, tf.Tensor], tf.Tensor],
         map: Mapping,
     ) -> Dict[str, Any]:
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         cfg_numerics = cfg.processes.iceflow.numerics
 
         halt = Halt(**InterfaceHalt.get_halt_args(cfg))
@@ -33,15 +33,15 @@ class InterfaceSOAP(InterfaceOptimizer):
             "cost_fn": cost_fn,
             "map": map,
             "halt": halt,
-            "lr": cfg_unified.soap.lr,
-            "beta1": cfg_unified.soap.beta1,
-            "beta2": cfg_unified.soap.beta2,
-            "eps": cfg_unified.soap.eps,
-            "precond_freq": cfg_unified.soap.precond_freq,
-            "damping": cfg_unified.soap.damping,
-            "iter_max": value_at(cfg_unified.nbit),
-            "print_cost": cfg_unified.display.print_cost,
-            "print_cost_freq": cfg_unified.display.print_cost_freq,
+            "lr": cfg_iceflow.soap.lr,
+            "beta1": cfg_iceflow.soap.beta1,
+            "beta2": cfg_iceflow.soap.beta2,
+            "eps": cfg_iceflow.soap.eps,
+            "precond_freq": cfg_iceflow.soap.precond_freq,
+            "damping": cfg_iceflow.soap.damping,
+            "iter_max": value_at(cfg_iceflow.nbit),
+            "print_cost": cfg_iceflow.display.print_cost,
+            "print_cost_freq": cfg_iceflow.display.print_cost_freq,
             "precision": cfg_numerics.precision,
             "ord_grad_u": cfg_numerics.ord_grad_u,
             "ord_grad_theta": cfg_numerics.ord_grad_theta,
@@ -51,18 +51,18 @@ class InterfaceSOAP(InterfaceOptimizer):
     def set_optimizer_params(
         cfg: DictConfig, status: Status, optimizer: Optimizer, t: Optional[float] = None
     ) -> bool:
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
 
-        lr = cfg_unified.soap.lr
+        lr = cfg_iceflow.soap.lr
 
         if status == Status.INIT or status == Status.WARM_UP:
-            iter_max = cfg_unified.nbit_init
+            iter_max = cfg_iceflow.nbit_init
         elif status == Status.DEFAULT:
-            iter_max = value_at(cfg_unified.nbit, t)
+            iter_max = value_at(cfg_iceflow.nbit, t)
         elif status == Status.IDLE:
             return False
         else:
-            iter_max = value_at(cfg_unified.nbit, t)
+            iter_max = value_at(cfg_iceflow.nbit, t)
 
         optimizer.update_parameters(iter_max=iter_max, lr=lr)
 

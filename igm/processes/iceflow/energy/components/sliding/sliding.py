@@ -33,7 +33,7 @@ def get_friction_field(fieldin: Dict[str, tf.Tensor]) -> tf.Tensor:
 
     Accepts either the canonical name `tau_ref` or `slidingco`, the name
     of the friction input before tau_ref (still accepted when a user lists
-    it in processes.iceflow.unified.inputs).
+    it in processes.iceflow.inputs).
 
     Dual-name handling lives ONLY here. Callers (the four sliding-law
     kernels) read this helper without caring about which channel name

@@ -205,8 +205,8 @@ class InitStop:
         reference: ReferenceSolve,
         display: InitStopDisplay,
     ):
-        self.cfg_init_stop = cfg.processes.iceflow.unified.init_stop
-        self.nbit_init = int(cfg.processes.iceflow.unified.nbit_init)
+        self.cfg_init_stop = cfg.processes.iceflow.init_stop
+        self.nbit_init = int(cfg.processes.iceflow.nbit_init)
         self.criterion = criterion
         self.reference = reference
         self.display = display
@@ -215,11 +215,11 @@ class InitStop:
     @staticmethod
     def check_cfg(cfg: DictConfig, state: State) -> None:
         """Raise a ValueError when init_stop cannot apply to this run."""
-        cfg_unified = cfg.processes.iceflow.unified
-        cfg_init_stop = cfg_unified.init_stop
+        cfg_iceflow = cfg.processes.iceflow
+        cfg_init_stop = cfg_iceflow.init_stop
         optimizer = state.iceflow.optimizer
 
-        if cfg_unified.mapping != "network":
+        if cfg_iceflow.mapping != "network":
             raise ValueError(
                 "❌ init_stop needs mapping=network: with the identity mapping, the "
                 "initial solve already is the direct solve."
@@ -229,7 +229,7 @@ class InitStop:
                 f"❌ init_stop does not support the {optimizer.name!r} optimizer "
                 "(it needs a single optimizer with a halt)."
             )
-        if bool(cfg_unified.adaptive_patching.enabled):
+        if bool(cfg_iceflow.adaptive_patching.enabled):
             raise ValueError(
                 "❌ init_stop does not support adaptive_patching: the initial training "
                 "would restart its iteration count on every batch of patches."
@@ -238,7 +238,7 @@ class InitStop:
         if freq < 1 or freq % int(optimizer.halt.freq):
             raise ValueError(
                 f"❌ init_stop.freq ({freq}) must be a positive multiple of "
-                f"unified.halt.freq ({optimizer.halt.freq})."
+                f"halt.freq ({optimizer.halt.freq})."
             )
         if int(cfg_init_stop.patience) < 0 or float(cfg_init_stop.speed_floor) <= 0.0:
             raise ValueError("❌ init_stop needs patience >= 0 and speed_floor > 0.")
@@ -258,8 +258,8 @@ class InitStop:
         """Solve the reference and attach the criterion to the network's optimizer."""
         InitStop.check_cfg(cfg, state)
 
-        cfg_unified = cfg.processes.iceflow.unified
-        cfg_init_stop = cfg_unified.init_stop
+        cfg_iceflow = cfg.processes.iceflow
+        cfg_init_stop = cfg_iceflow.init_stop
         cfg_physics = cfg.processes.iceflow.physics
         optimizer = state.iceflow.optimizer
 

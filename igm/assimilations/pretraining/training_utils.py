@@ -35,7 +35,7 @@ def validate_dataset_matches_inputs(
 
     if Cx != len(expected_inputs):
         raise ValueError(
-            f"{dataset_label} has C={Cx} input channels, but cfg.processes.iceflow.unified.inputs "
+            f"{dataset_label} has C={Cx} input channels, but cfg.processes.iceflow.inputs "
             f"has {len(expected_inputs)} entries: {expected_inputs}. These must match in count and order."
         )
 
@@ -46,7 +46,7 @@ def validate_dataset_matches_inputs(
     if actual_inputs != expected_inputs:
         raise ValueError(
             f"{dataset_label} declares input_names={actual_inputs}, but "
-            f"cfg.processes.iceflow.unified.inputs={expected_inputs}. These must match exactly in count and order."
+            f"cfg.processes.iceflow.inputs={expected_inputs}. These must match exactly in count and order."
         )
 
 

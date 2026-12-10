@@ -30,7 +30,7 @@ class InterfaceDirichletBoundary(InterfaceBoundaryCondition):
         basis_vertical = cfg.processes.iceflow.numerics.basis_vertical.lower()
         allowed_bases = ["lagrange", "molho", "ssa"]
 
-        cfg_dirichlet = cfg.processes.iceflow.unified.bc.dirichlet
+        cfg_dirichlet = cfg.processes.iceflow.bc.dirichlet
         values = {
             side: _plain(cfg_dirichlet.get(side, None))
             for side in ("left", "right", "top", "bottom")

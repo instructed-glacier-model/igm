@@ -60,21 +60,21 @@ class InterfaceErrorEstimator:
 
     @staticmethod
     def enabled(cfg: DictConfig) -> bool:
-        cfg_est = getattr(cfg.processes.iceflow.unified, "error_estimator", None)
+        cfg_est = getattr(cfg.processes.iceflow, "error_estimator", None)
         return cfg_est is not None and bool(_cfg_get(cfg_est, "enabled", False))
 
     @staticmethod
     def get_error_estimator_args(
         cfg: DictConfig, state: State, cost_fn, mapping
     ) -> Dict[str, Any]:
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         cfg_numerics = cfg.processes.iceflow.numerics
         cfg_physics = cfg.processes.iceflow.physics
-        cfg_est = cfg_unified.error_estimator
+        cfg_est = cfg_iceflow.error_estimator
 
         # Single-patch requirement: the estimator sees the full domain.
         ny, nx = int(state.thk.shape[0]), int(state.thk.shape[1])
-        framesizemax = int(cfg_unified.data_preparation.framesizemax)
+        framesizemax = int(cfg_iceflow.data_preparation.framesizemax)
         sy, sx = patch_grid(ny, nx, framesizemax)
         num_patches = sy * sx
         if num_patches > 1:
@@ -84,15 +84,17 @@ class InterfaceErrorEstimator:
                 f"{num_patches} patches."
             )
         if bool(
-            _cfg_get(getattr(cfg_unified, "adaptive_patching", {}), "enabled", False)
+            _cfg_get(getattr(cfg_iceflow, "adaptive_patching", {}), "enabled", False)
         ):
             raise ValueError(
                 "❌ error_estimator is incompatible with adaptive_patching.enabled=true."
             )
 
-        inputs = list(cfg_unified.inputs)
+        inputs = list(cfg_iceflow.inputs)
         if "thk" not in inputs:
-            raise ValueError("❌ error_estimator requires 'thk' among unified.inputs.")
+            raise ValueError(
+                "❌ error_estimator requires 'thk' among processes.iceflow.inputs."
+            )
 
         precision = _cfg_get(cfg_est, "precision", "double") or cfg_numerics.precision
         Nz = int(cfg_numerics.Nz)

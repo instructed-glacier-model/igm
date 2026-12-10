@@ -81,7 +81,7 @@ def _initialize_inverted_fields(cfg, state, dtype) -> set[str]:
         )
 
     # convert dtype on any other input fields to avoid dtype mismatch
-    for field_name in cfg.processes.iceflow.unified.inputs:
+    for field_name in cfg.processes.iceflow.inputs:
         value = getattr(state, field_name)
         if hasattr(value, "dtype") and value.dtype != dtype:
             setattr(state, field_name, tf.cast(value, dtype=dtype))

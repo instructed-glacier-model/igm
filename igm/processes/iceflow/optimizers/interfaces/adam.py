@@ -25,13 +25,13 @@ class InterfaceAdam(InterfaceOptimizer):
         map: Mapping,
     ) -> Dict[str, Any]:
 
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         cfg_numerics = cfg.processes.iceflow.numerics
 
         if isinstance(map, MappingDataAssimilation):
             lr = cfg.assimilations.field_inversion.optimization.learning_rate
         else:
-            lr = value_at(cfg_unified.adam.lr)
+            lr = value_at(cfg_iceflow.adam.lr)
 
         halt_args = InterfaceHalt.get_halt_args(cfg)
         halt = Halt(**halt_args)
@@ -41,16 +41,16 @@ class InterfaceAdam(InterfaceOptimizer):
             "map": map,
             "halt": halt,
             "lr": lr,
-            "iter_max": value_at(cfg_unified.nbit),
-            "print_cost": cfg_unified.display.print_cost,
-            "print_cost_freq": cfg_unified.display.print_cost_freq,
+            "iter_max": value_at(cfg_iceflow.nbit),
+            "print_cost": cfg_iceflow.display.print_cost,
+            "print_cost_freq": cfg_iceflow.display.print_cost_freq,
             "precision": cfg_numerics.precision,
             "ord_grad_u": cfg_numerics.ord_grad_u,
             "ord_grad_theta": cfg_numerics.ord_grad_theta,
-            "clip_norm": cfg_unified.adam.optimizer_clipnorm,
-            "debug_mode": cfg_unified.network.debug_mode,
-            "debug_freq": cfg_unified.network.debug_freq,
-            "batch_size": cfg_unified.data_preparation.patches_per_batch,
+            "clip_norm": cfg_iceflow.adam.optimizer_clipnorm,
+            "debug_mode": cfg_iceflow.network.debug_mode,
+            "debug_freq": cfg_iceflow.network.debug_freq,
+            "batch_size": cfg_iceflow.data_preparation.patches_per_batch,
         }
 
     @staticmethod
@@ -61,25 +61,25 @@ class InterfaceAdam(InterfaceOptimizer):
         t: Optional[float] = None,
     ) -> bool:
 
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
 
         # only apply lr schedule if network mapping is used
         if hasattr(optimizer.map, "network"):
-            lr_decay = cfg_unified.adam.lr_decay
-            lr_decay_steps = cfg_unified.adam.lr_decay_steps
+            lr_decay = cfg_iceflow.adam.lr_decay
+            lr_decay_steps = cfg_iceflow.adam.lr_decay_steps
         else:
             lr_decay = 1.0
             lr_decay_steps = 1000000
 
         if status == Status.INIT:
-            iter_max = cfg_unified.nbit_init
-            lr = cfg_unified.adam.lr_init
+            iter_max = cfg_iceflow.nbit_init
+            lr = cfg_iceflow.adam.lr_init
         elif status == Status.WARM_UP:
-            iter_max = cfg_unified.nbit_init
-            lr = cfg_unified.adam.lr_init
+            iter_max = cfg_iceflow.nbit_init
+            lr = cfg_iceflow.adam.lr_init
         elif status == Status.DEFAULT:
-            iter_max = value_at(cfg_unified.nbit, t)
-            lr = value_at(cfg_unified.adam.lr, t)
+            iter_max = value_at(cfg_iceflow.nbit, t)
+            lr = value_at(cfg_iceflow.adam.lr, t)
         elif status == Status.IDLE:
             return False
         else:

@@ -16,11 +16,11 @@ from igm.utils.schedule import value_at
 class _StageInterface:
     @staticmethod
     def set_optimizer_params(cfg, status, optimizer, t=None):
-        unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         if status == Status.INIT:
-            iterations = unified.nbit_init
+            iterations = cfg_iceflow.nbit_init
         else:
-            iterations = value_at(unified.nbit, t)
+            iterations = value_at(cfg_iceflow.nbit, t)
         optimizer.iter_max.assign(iterations)
         return iterations > 0
 
@@ -40,24 +40,22 @@ def test_sequential_interface_refreshes_outer_iteration_budget(monkeypatch):
         {
             "processes": {
                 "iceflow": {
-                    "unified": {
-                        "nbit_init": 0,
-                        "nbit": 0,
-                        "sequential": {
-                            "stages": [
-                                {
-                                    "optimizer": "test_stage",
-                                    "nbit_init": 10_000,
-                                    "nbit": 0,
-                                },
-                                {
-                                    "optimizer": "test_stage",
-                                    "nbit_init": 10,
-                                    "nbit": 0,
-                                },
-                            ]
-                        },
-                    }
+                    "nbit_init": 0,
+                    "nbit": 0,
+                    "sequential": {
+                        "stages": [
+                            {
+                                "optimizer": "test_stage",
+                                "nbit_init": 10_000,
+                                "nbit": 0,
+                            },
+                            {
+                                "optimizer": "test_stage",
+                                "nbit_init": 10,
+                                "nbit": 0,
+                            },
+                        ]
+                    },
                 }
             }
         }
@@ -81,19 +79,17 @@ def test_sequential_interface_resolves_each_stage_schedule(monkeypatch):
         {
             "processes": {
                 "iceflow": {
-                    "unified": {
-                        "nbit_init": 0,
-                        "nbit": 1,
-                        "sequential": {
-                            "stages": [
-                                {
-                                    "optimizer": "test_stage",
-                                    "nbit": [[0.0, 20], [1.0, 5]],
-                                },
-                                {"optimizer": "test_stage"},
-                            ]
-                        },
-                    }
+                    "nbit_init": 0,
+                    "nbit": 1,
+                    "sequential": {
+                        "stages": [
+                            {
+                                "optimizer": "test_stage",
+                                "nbit": [[0.0, 20], [1.0, 5]],
+                            },
+                            {"optimizer": "test_stage"},
+                        ]
+                    },
                 }
             }
         }

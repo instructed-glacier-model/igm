@@ -36,10 +36,10 @@ class InterfaceTridiagNewton(InterfaceOptimizer):
         non-periodic x axis (SSA, ``basis_vertical: ssa``) — see
         ``tridiag1d.supports_tridiag1d``.
         """
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         cfg_numerics = cfg.processes.iceflow.numerics
         precision = cfg_numerics.precision
-        tn = cfg_unified.tridiag_newton
+        tn = cfg_iceflow.tridiag_newton
 
         if not supports_tridiag1d(map):
             raise ValueError(
@@ -77,9 +77,9 @@ class InterfaceTridiagNewton(InterfaceOptimizer):
         cost_fn: Callable[[tf.Tensor, tf.Tensor, tf.Tensor], tf.Tensor],
         map: Mapping,
     ) -> Dict[str, Any]:
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
         cfg_numerics = cfg.processes.iceflow.numerics
-        tn = cfg_unified.tridiag_newton
+        tn = cfg_iceflow.tridiag_newton
 
         halt = Halt(**InterfaceHalt.get_halt_args(cfg))
         operator = InterfaceTridiagNewton._build_operator(cfg, cost_fn, map)
@@ -88,14 +88,14 @@ class InterfaceTridiagNewton(InterfaceOptimizer):
             "cost_fn": cost_fn,
             "map": map,
             "halt": halt,
-            "iter_max": value_at(cfg_unified.nbit),
-            "print_cost": cfg_unified.display.print_cost,
-            "print_cost_freq": cfg_unified.display.print_cost_freq,
+            "iter_max": value_at(cfg_iceflow.nbit),
+            "print_cost": cfg_iceflow.display.print_cost,
+            "print_cost_freq": cfg_iceflow.display.print_cost_freq,
             "precision": cfg_numerics.precision,
             "ord_grad_u": cfg_numerics.ord_grad_u,
             "ord_grad_theta": cfg_numerics.ord_grad_theta,
-            "debug_mode": cfg_unified.network.debug_mode,
-            "debug_freq": cfg_unified.network.debug_freq,
+            "debug_mode": cfg_iceflow.network.debug_mode,
+            "debug_freq": cfg_iceflow.network.debug_freq,
             "damping": tn.damping,
             "damping_adaptive": tn.get("damping_adaptive", False),
             "damping_min": tn.get("damping_min", 1e-12),
@@ -113,20 +113,20 @@ class InterfaceTridiagNewton(InterfaceOptimizer):
         optimizer: Optimizer,
         t: Optional[float] = None,
     ) -> bool:
-        cfg_unified = cfg.processes.iceflow.unified
+        cfg_iceflow = cfg.processes.iceflow
 
         if status == Status.INIT:
-            iter_max = cfg_unified.nbit_init
+            iter_max = cfg_iceflow.nbit_init
         elif status == Status.WARM_UP:
-            iter_max = cfg_unified.nbit_init
+            iter_max = cfg_iceflow.nbit_init
         elif status == Status.DEFAULT:
-            iter_max = value_at(cfg_unified.nbit, t)
+            iter_max = value_at(cfg_iceflow.nbit, t)
         elif status == Status.IDLE:
             return False
         else:
             raise ValueError(f"❌ Unknown optimizer status: <{status.name}>.")
 
-        damping = cfg_unified.tridiag_newton.damping
+        damping = cfg_iceflow.tridiag_newton.damping
         optimizer.update_parameters(iter_max=iter_max, damping=damping)
 
         return True

@@ -17,7 +17,7 @@ class InterfaceHalt:
     @staticmethod
     def get_halt_args(cfg: DictConfig) -> Dict[str, Any]:
         """Extract halting arguments from configuration."""
-        cfg_halt = cfg.processes.iceflow.unified.halt
+        cfg_halt = cfg.processes.iceflow.halt
         cfg_numerics = cfg.processes.iceflow.numerics
 
         crit_success = InterfaceHalt._create_crit_list(

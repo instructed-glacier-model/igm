@@ -255,7 +255,7 @@ def print_model_with_inputs_detailed(
     Args:
         model: TensorFlow/Keras model
         input_data: Dictionary of input fields {field_name: array_data}
-        cfg_inputs: List of input variable names from cfg.unified.inputs
+        cfg_inputs: List of input variable names from cfg.processes.iceflow.inputs
         normalization_method: String describing normalization method
         title: Title for the display
     """

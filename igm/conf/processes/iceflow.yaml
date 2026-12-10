@@ -1,5 +1,4 @@
 iceflow:
-  method: unified
   force_max_velbar: 0.0
   physics:
     energy_components: [viscosity, gravity, sliding]
@@ -43,297 +42,296 @@ iceflow:
     vert_spacing: 4.0
     basis_horizontal: central
     basis_vertical: Lagrange
-  unified:
-    mapping: network
-    bcs: []
-    bc:
-      dirichlet:
-        left: 0.0
-        right: 0.0
-        top: 0.0
-        bottom: 0.0
-    optimizer: adam
-    nbit: 5
-    nbit_init: 300
-    init_stop:
-      enabled: false
-      target_grounded: 1.0
-      target_floating: 2.5
-      consecutive: 1
-      speed_floor: 10.0
-      freq: 50
-      patience: 500
-      min_gain: 0.05
-      reference:
-        nbit: 200
+  mapping: network
+  bcs: []
+  bc:
+    dirichlet:
+      left: 0.0
+      right: 0.0
+      top: 0.0
+      bottom: 0.0
+  optimizer: adam
+  nbit: 5
+  nbit_init: 300
+  init_stop:
+    enabled: false
+    target_grounded: 1.0
+    target_floating: 2.5
+    consecutive: 1
+    speed_floor: 10.0
+    freq: 50
+    patience: 500
+    min_gain: 0.05
+    reference:
+      nbit: 200
+      tol: 1.0
+      cg_tol: 1.0e-2
+      line_search: armijo
+      precision: null
+    log: init_stop.csv
+    display: true
+  nbit_warmup: -1
+  retrain_freq: 5
+  retrain_threshold: 1.0e+10 # for now it corresponds to a z-score (1.0e+10 is default as its quite high and will default to the retrain_freq most likely)
+  newton:
+    damping: 1e-6
+  adam:
+    lr: 5.0e-04
+    lr_init: 2.0e-03
+    lr_decay: 1.0
+    lr_decay_steps: 1000
+    optimizer_clipnorm: 1.0
+  lbfgs:
+    memory: 10
+    alpha_min: 0.0
+  cg_newton:
+    cg_tol: 1e-20
+    warm_start: true
+    cold_restart_interval: 0.0
+    cg_max_iter: 100
+    line_search_compile: false
+    print_timing: false
+    damping: 1e-6
+    damping_adaptive: false
+    damping_min: 1e-12
+    damping_max: 1e2
+    damping_down: 0.25
+    damping_up: 4.0
+    hvp_mode: autodiff
+    hvp_verify: false
+    probe_mode: autodiff
+    probe_batch: 0
+    preconditioner: block_jacobi
+    operator_update_freq: 1
+    precond_update_freq: 1
+    multigrid:
+      smoother_weight: 0.6666666666666666
+      smoother_steps: 1
+      coarse_size: 8
+  error_estimator:
+    enabled: false
+    freq: 250
+    estimate_at_start: true
+    cg_iters: [10]
+    cg_tol: 1.0e-6
+    hvp_mode: banded
+    probe_mode: fd
+    hvp_verify: false
+    preconditioner: barotropic_multigrid
+    multigrid:
+      smoother_weight: 0.6666666666666666
+      smoother_steps: 1
+      coarse_size: 8
+    damping: 1.0e-16
+    operator_update_freq: 0
+    operator_refresh_rel_change: 0.05
+    newton_steps: 2
+    disable_xla: true
+    precision: double
+    use_basin_mask: true
+    record_path: error_estimate.jsonl
+    save_fields_dir: null
+    publish_field: true
+    reference_file: null
+    verbose: true
+  gauss_newton:
+    cg_max_iter: 50
+    forcing_eta_min: 1.0e-2
+    forcing_eta_max: 0.5
+    forcing_gamma: 0.9
+    forcing_power: 1.5
+    damping_rel_init: 1.0e-2
+    damping_rel_min: 1.0e-8
+    damping_rel_max: 1.0e2
+    lm_ratio_low: 0.25
+    lm_ratio_high: 0.75
+    damping_down: 0.25
+    damping_up: 4.0
+    solve_retries: 3
+    power_iterations: 6
+    armijo_c1: 1.0e-4
+    armijo_contraction: 0.5
+    line_search_max_iter: 12
+    hu_mode: banded
+    probe_mode: autodiff
+    hvp_verify: false
+    preconditioner: auto
+    precond_update_freq: 3
+    print_timing: false
+    nystrom:
+      rank: 32
+      seed: 0
+      sketch_memory_gb: 2.0
+      minimum_rank: 8
+      print_timing: false
+  tridiag_newton:
+    assembly: probe
+    scalar_flowline: false
+    damping: 1e-6
+    damping_adaptive: false
+    damping_min: 1e-12
+    damping_max: 1e2
+    damping_down: 0.25
+    damping_up: 4.0
+    probe_mode: fd
+  trust_region:
+    cg_max_iter: 100
+    cg_tol: 1e-12
+    delta_init: 1e2
+    delta_max: 1e10
+    eta: 0.15
+    damping: 1e-6
+  muon:
+    lr: 2.0e-02
+    momentum: 0.95
+    ns_steps: 5
+    lr_1d: 3.0e-04
+  soap:
+    lr: 3.0e-04
+    beta1: 0.95
+    beta2: 0.999
+    eps: 1.0e-08
+    precond_freq: 10
+    damping: 1.0e-08
+  ss_esoap:
+    lr: 3.0e-04
+    lr_init: 1.0e-03
+    beta1: 0.9
+    beta2: 0.95
+    eps: 1.0e-08
+    tau_trigger: 0.2
+    check_freq: 1
+    warmup: 0
+    tau_min: 0.1
+    self_scaling: true
+    damping: 1.0e-08
+    relative_damping: 1.0e-06
+    weight_decay: 0.0
+    lr_drop_iter: -1
+    lr_drop_factor: 1.0
+    lr_auto_drop_patience: 0
+    lr_auto_drop_warmup: 500
+    lr_auto_drop_rel_improvement: 0.01
+  sequential:
+    stages: []
+  line_search: hager-zhang
+  inputs: [thk, usurf, arrhenius, tau_ref, dX]
+  normalization:
+    method: fixed
+    fixed:                     # glacier / ice-cap scales; offsets 0 keep the CNN's zero padding meaning "no ice"
+      inputs_offsets:
+        thk: 0.0
+        usurf: 1500.0
+        arrhenius: 78.0
+        tau_ref: 0.15          # MPa at u_ref = 100
+        slidingco: 0.05
+        dX: 100.0
+        water_level: 0.0
+        effective_pressure: 0.0
+        X: 0.0
+        Y: 0.0
+      inputs_variances:        # (std)^2
+        thk: 4.0e4             # 200 m
+        usurf: 1.0e6           # 1000 m
+        arrhenius: 1600.0      # 40
+        tau_ref: 4.0e-3        # 0.063 MPa
+        slidingco: 1.0e-3      # 0.03
+        dX: 1.0e4              # 100 m
+        water_level: 2.5e5     # 500 m
+        effective_pressure: 4.0  # 2 MPa
+        X: 2.5e9               # 50 km
+        Y: 2.5e9
+  network:
+    debug_mode: false
+    debug_freq: 100
+    pretrained: false
+    pretrained_path: ""
+    print_summary: false
+    output_scale: 1.0
+    seed: null                # int => deterministic weight init (set_random_seed
+                              # before the from-scratch net is built); null => fresh
+                              # randomness each run. Makes DA results reproducible.
+    # Switching to float16 precision when using the pretrained network can greatly
+    # improve performance with almost no change in accuracy.. but never use this
+    # in conjunction with retraining.
+    fp16_inference: false
+    architecture: dahunet
+    # Architecture hyperparameters for the from-scratch path (pretrained: false).
+    # Keys depend on `architecture`; an empty dict uses the architecture's
+    # built-in defaults. These are the Optuna-tuned dahunet defaults.
+    params:
+      backend: cnn
+      features: [dsdx, dsdy, grad_s, u_sia, u_weertman]
+      nb_out_filter: 24
+      nb_layers: 6
+      conv_ker_size: 3
+      residual: true
+  adaptive_time:
+    # Temporal lever (B) — decides WHEN to retrain. Mirror of adaptive_patching (C).
+    # Additive: never moves top-level retrain_freq / retrain_threshold, only dispatches.
+    method: none                     # none (fix retrain_freq) | shift_distribution (Hotelling-T2 vs
+                                     # retrain_threshold, early trigger; retrain_freq kept as safety
+                                     # net = legacy combined behaviour) | credit
+    enabled_observation: false       # diagnostic credit_log.jsonl, also when method != credit
+    credit:                          # only used when method=credit (or enabled_observation=true)
+      kappa: 1.0e-3                  # credit threshold in z-units (dimensionless)
+      retrain_freq_max: 100          # safety ceiling (steps without trigger)
+      record_path: credit_log.jsonl  # JSONL log of credit / Δ per step
+  adaptive_patching:
+    enabled: false
+    # Step 1 — window generation
+    windows: peak_augmented        # regular_grid | peak_augmented (default)
+    n_extra_peaks: -1              # peak_augmented only; -1 = auto (match grid count)
+    patch_size: 64                 # tile side (must be > 0), decoupled from framesizemax
+    batch_cells_max: 2250000       # GPU budget: cells (patches × ly·lx) per training batch;
+                                   # bs = floor(batch_cells_max / (ly·lx)), computed once.
+                                   # Default = 1500² (validated on the exp1 campaign).
+    # Step 2 — scoring + thk eligibility filter
+    selection: scored              # all (uniform over eligibles) | scored
+    min_thk_in_window: 0.0         # (m) max(thk) below this → ineligible.
+    score_alpha: 1.0               # p[i] ∝ (score[i] + eps)^score_alpha. α=0 → uniform;
+    temporal_downsample: 1         # downsampling factor for the cached input snapshot.
+    # Step 3 — training_windows
+    shuffle_training_windows: true # shuffle the N_train indices before batching
+    record_training_windows: false # write one JSONL line per call to record_path
+    record_path: null              # null → training_windows.jsonl in cwd
+    rng_seed: null                 # null → fresh randomness per call
+    rescore_freq: 10               # Caching: steps 1+2 recomputed every rescore_freq
+  data_preparation:
+    framesizemax: 100000000
+    patches_per_batch: 1
+  halt:
+    freq: 1
+    raise_on_failure: false
+    success: []
+    failure: []
+    criteria:
+      rel_tol:
+        tol: 1e-3
+        ord: l2
+      rel_initial:
+        tol: 1e-3
+        ord: l2
+      abs_tol:
+        tol: 1e-3
+        ord: l2_weighted
+      abs_change:
         tol: 1.0
-        cg_tol: 1.0e-2
-        line_search: armijo
-        precision: null
-      log: init_stop.csv
-      display: true
-    nbit_warmup: -1
-    retrain_freq: 5
-    retrain_threshold: 1.0e+10 # for now it corresponds to a z-score (1.0e+10 is default as its quite high and will default to the retrain_freq most likely)
-    newton:
-      damping: 1e-6
-    adam:
-      lr: 5.0e-04
-      lr_init: 2.0e-03
-      lr_decay: 1.0
-      lr_decay_steps: 1000
-      optimizer_clipnorm: 1.0
-    lbfgs:
-      memory: 10
-      alpha_min: 0.0
-    cg_newton:
-      cg_tol: 1e-20
-      warm_start: true
-      cold_restart_interval: 0.0
-      cg_max_iter: 100
-      line_search_compile: false
-      print_timing: false
-      damping: 1e-6
-      damping_adaptive: false
-      damping_min: 1e-12
-      damping_max: 1e2
-      damping_down: 0.25
-      damping_up: 4.0
-      hvp_mode: autodiff
-      hvp_verify: false
-      probe_mode: autodiff
-      probe_batch: 0
-      preconditioner: block_jacobi
-      operator_update_freq: 1
-      precond_update_freq: 1
-      multigrid:
-        smoother_weight: 0.6666666666666666
-        smoother_steps: 1
-        coarse_size: 8
-    error_estimator:
-      enabled: false
-      freq: 250
-      estimate_at_start: true
-      cg_iters: [10]
-      cg_tol: 1.0e-6
-      hvp_mode: banded
-      probe_mode: fd
-      hvp_verify: false
-      preconditioner: barotropic_multigrid
-      multigrid:
-        smoother_weight: 0.6666666666666666
-        smoother_steps: 1
-        coarse_size: 8
-      damping: 1.0e-16
-      operator_update_freq: 0
-      operator_refresh_rel_change: 0.05
-      newton_steps: 2
-      disable_xla: true
-      precision: double
-      use_basin_mask: true
-      record_path: error_estimate.jsonl
-      save_fields_dir: null
-      publish_field: true
-      reference_file: null
-      verbose: true
-    gauss_newton:
-      cg_max_iter: 50
-      forcing_eta_min: 1.0e-2
-      forcing_eta_max: 0.5
-      forcing_gamma: 0.9
-      forcing_power: 1.5
-      damping_rel_init: 1.0e-2
-      damping_rel_min: 1.0e-8
-      damping_rel_max: 1.0e2
-      lm_ratio_low: 0.25
-      lm_ratio_high: 0.75
-      damping_down: 0.25
-      damping_up: 4.0
-      solve_retries: 3
-      power_iterations: 6
-      armijo_c1: 1.0e-4
-      armijo_contraction: 0.5
-      line_search_max_iter: 12
-      hu_mode: banded
-      probe_mode: autodiff
-      hvp_verify: false
-      preconditioner: auto
-      precond_update_freq: 3
-      print_timing: false
-      nystrom:
-        rank: 32
-        seed: 0
-        sketch_memory_gb: 2.0
-        minimum_rank: 8
-        print_timing: false
-    tridiag_newton:
-      assembly: probe
-      scalar_flowline: false
-      damping: 1e-6
-      damping_adaptive: false
-      damping_min: 1e-12
-      damping_max: 1e2
-      damping_down: 0.25
-      damping_up: 4.0
-      probe_mode: fd
-    trust_region:
-      cg_max_iter: 100
-      cg_tol: 1e-12
-      delta_init: 1e2
-      delta_max: 1e10
-      eta: 0.15
-      damping: 1e-6
-    muon:
-      lr: 2.0e-02
-      momentum: 0.95
-      ns_steps: 5
-      lr_1d: 3.0e-04
-    soap:
-      lr: 3.0e-04
-      beta1: 0.95
-      beta2: 0.999
-      eps: 1.0e-08
-      precond_freq: 10
-      damping: 1.0e-08
-    ss_esoap:
-      lr: 3.0e-04
-      lr_init: 1.0e-03
-      beta1: 0.9
-      beta2: 0.95
-      eps: 1.0e-08
-      tau_trigger: 0.2
-      check_freq: 1
-      warmup: 0
-      tau_min: 0.1
-      self_scaling: true
-      damping: 1.0e-08
-      relative_damping: 1.0e-06
-      weight_decay: 0.0
-      lr_drop_iter: -1
-      lr_drop_factor: 1.0
-      lr_auto_drop_patience: 0
-      lr_auto_drop_warmup: 500
-      lr_auto_drop_rel_improvement: 0.01
-    sequential:
-      stages: []
-    line_search: hager-zhang
-    inputs: [thk, usurf, arrhenius, tau_ref, dX]
-    normalization:
-      method: fixed              
-      fixed:                     # glacier / ice-cap scales; offsets 0 keep the CNN's zero padding meaning "no ice"
-        inputs_offsets:
-          thk: 0.0
-          usurf: 1500.0
-          arrhenius: 78.0
-          tau_ref: 0.15          # MPa at u_ref = 100
-          slidingco: 0.05
-          dX: 100.0
-          water_level: 0.0
-          effective_pressure: 0.0
-          X: 0.0
-          Y: 0.0
-        inputs_variances:        # (std)^2
-          thk: 4.0e4             # 200 m
-          usurf: 1.0e6           # 1000 m
-          arrhenius: 1600.0      # 40
-          tau_ref: 4.0e-3        # 0.063 MPa
-          slidingco: 1.0e-3      # 0.03
-          dX: 1.0e4              # 100 m
-          water_level: 2.5e5     # 500 m
-          effective_pressure: 4.0  # 2 MPa
-          X: 2.5e9               # 50 km
-          Y: 2.5e9
-    network:
-      debug_mode: false
-      debug_freq: 100
-      pretrained: false
-      pretrained_path: ""
-      print_summary: false
-      output_scale: 1.0
-      seed: null                # int => deterministic weight init (set_random_seed
-                                # before the from-scratch net is built); null => fresh
-                                # randomness each run. Makes DA results reproducible.
-      # Switching to float16 precision when using the pretrained network can greatly
-      # improve performance with almost no change in accuracy.. but never use this 
-      # in conjunction with retraining.
-      fp16_inference: false
-      architecture: dahunet
-      # Architecture hyperparameters for the from-scratch path (pretrained: false).
-      # Keys depend on `architecture`; an empty dict uses the architecture's
-      # built-in defaults. These are the Optuna-tuned dahunet defaults.
-      params:
-        backend: cnn
-        features: [dsdx, dsdy, grad_s, u_sia, u_weertman]
-        nb_out_filter: 24
-        nb_layers: 6
-        conv_ker_size: 3
-        residual: true
-    adaptive_time:
-      # Temporal lever (B) — decides WHEN to retrain. Mirror of adaptive_patching (C).
-      # Additive: never moves top-level retrain_freq / retrain_threshold, only dispatches.
-      method: none                     # none (fix retrain_freq) | shift_distribution (Hotelling-T2 vs
-                                       # retrain_threshold, early trigger; retrain_freq kept as safety
-                                       # net = legacy combined behaviour) | credit
-      enabled_observation: false       # diagnostic credit_log.jsonl, also when method != credit
-      credit:                          # only used when method=credit (or enabled_observation=true)
-        kappa: 1.0e-3                  # credit threshold in z-units (dimensionless)
-        retrain_freq_max: 100          # safety ceiling (steps without trigger)
-        record_path: credit_log.jsonl  # JSONL log of credit / Δ per step
-    adaptive_patching:
-      enabled: false
-      # Step 1 — window generation
-      windows: peak_augmented        # regular_grid | peak_augmented (default)
-      n_extra_peaks: -1              # peak_augmented only; -1 = auto (match grid count)
-      patch_size: 64                 # tile side (must be > 0), decoupled from framesizemax
-      batch_cells_max: 2250000       # GPU budget: cells (patches × ly·lx) per training batch;
-                                     # bs = floor(batch_cells_max / (ly·lx)), computed once.
-                                     # Default = 1500² (validated on the exp1 campaign).
-      # Step 2 — scoring + thk eligibility filter
-      selection: scored              # all (uniform over eligibles) | scored
-      min_thk_in_window: 0.0         # (m) max(thk) below this → ineligible. 
-      score_alpha: 1.0               # p[i] ∝ (score[i] + eps)^score_alpha. α=0 → uniform;
-      temporal_downsample: 1         # downsampling factor for the cached input snapshot.
-      # Step 3 — training_windows
-      shuffle_training_windows: true # shuffle the N_train indices before batching
-      record_training_windows: false # write one JSONL line per call to record_path
-      record_path: null              # null → training_windows.jsonl in cwd
-      rng_seed: null                 # null → fresh randomness per call 
-      rescore_freq: 10               # Caching: steps 1+2 recomputed every rescore_freq
-    data_preparation:
-      framesizemax: 100000000
-      patches_per_batch: 1
-    halt:
-      freq: 1
-      raise_on_failure: false
-      success: []
-      failure: []
-      criteria: 
-        rel_tol:
-          tol: 1e-3
-          ord: l2
-        rel_initial:
-          tol: 1e-3
-          ord: l2
-        abs_tol:
-          tol: 1e-3
-          ord: l2_weighted
-        abs_change:
-          tol: 1.0
-          reduction: max
-          consecutive: 1
-        patience: 
-          patience: 100
-        inf: {}
-        nan: {}
-      metrics:
-        theta: {}
-        u: {}
-        cost: {}
-        grad_u_norm: {}
-        grad_theta_norm: {}
-    display:
-      print_cost: false
-      print_cost_freq: 1
+        reduction: max
+        consecutive: 1
+      patience:
+        patience: 100
+      inf: {}
+      nan: {}
+    metrics:
+      theta: {}
+      u: {}
+      cost: {}
+      grad_u_norm: {}
+      grad_theta_norm: {}
+  display:
+    print_cost: false
+    print_cost_freq: 1
   vertical_velocity:
     enabled: false
     version: 3                # 1 and 2 are deprecated

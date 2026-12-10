@@ -80,7 +80,7 @@ VAR_FLOOR = 1e-8  # var_c < VAR_FLOOR → channel is "constant" → it
 # channels in the mean.
 
 
-def _ct_active(cfg_unified) -> bool:
+def _ct_active(cfg_iceflow) -> bool:
     """Return True iff the credit observer should run.
 
     Active when EITHER:
@@ -88,7 +88,7 @@ def _ct_active(cfg_unified) -> bool:
       - `adaptive_time.enabled_observation == true` (diagnostic only).
     """
     try:
-        block = getattr(cfg_unified, "adaptive_time", None)
+        block = getattr(cfg_iceflow, "adaptive_time", None)
         if block is None:
             return False
         method = str(getattr(block, "method", "fixed_freq")).lower()
@@ -99,9 +99,9 @@ def _ct_active(cfg_unified) -> bool:
         return False
 
 
-def _ct_get_credit_cfg(cfg_unified):
-    """Safe accessor for processes.iceflow.unified.adaptive_time.credit."""
-    block = getattr(cfg_unified, "adaptive_time", None)
+def _ct_get_credit_cfg(cfg_iceflow):
+    """Safe accessor for processes.iceflow.adaptive_time.credit."""
+    block = getattr(cfg_iceflow, "adaptive_time", None)
     if block is None:
         return None
     return getattr(block, "credit", None)
@@ -203,8 +203,8 @@ def update_credit_observer(cfg, state) -> None:
     No-op unless `adaptive_time.method == "credit"` OR
     `adaptive_time.enabled_observation == true`.
     """
-    cfg_unified = cfg.processes.iceflow.unified
-    if not _ct_active(cfg_unified):
+    cfg_iceflow = cfg.processes.iceflow
+    if not _ct_active(cfg_iceflow):
         return
 
     X_full = _ct_full_field(cfg, state)
@@ -232,11 +232,11 @@ def log_and_maybe_reset_credit_observer(cfg, state, status, do_solve: bool) -> N
     No-op unless `adaptive_time.method == "credit"` OR
     `adaptive_time.enabled_observation == true`.
     """
-    cfg_unified = cfg.processes.iceflow.unified
-    if not _ct_active(cfg_unified):
+    cfg_iceflow = cfg.processes.iceflow
+    if not _ct_active(cfg_iceflow):
         return
 
-    credit_cfg = _ct_get_credit_cfg(cfg_unified)
+    credit_cfg = _ct_get_credit_cfg(cfg_iceflow)
     record_path = str(
         getattr(credit_cfg, "record_path", "credit_log.jsonl")
         if credit_cfg is not None

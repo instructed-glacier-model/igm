@@ -5,7 +5,7 @@
 
 """Input tensors of the ice-flow mappings, built from the state.
 
-The inputs are the fields listed in ``processes.iceflow.unified.inputs``,
+The inputs are the fields listed in ``processes.iceflow.inputs``,
 stacked along the last (channel) axis:
 
 - ``get_inputs_from_state``: full domain, ``[H, W, C]``;
@@ -25,7 +25,7 @@ from igm.utils.math.precision import normalize_precision
 
 
 def get_inputs_from_state(cfg: DictConfig, state: State) -> tf.Tensor:
-    """Stack the unified inputs read from ``state`` into a [H, W, C] tensor.
+    """Stack the ice-flow inputs read from ``state`` into a [H, W, C] tensor.
 
     With ``physics.sliding.use_mask_gr`` and ``use_subgrid_gl``, the
     ``friction_inputs`` of the sliding law are multiplied by the grounded
@@ -34,9 +34,7 @@ def get_inputs_from_state(cfg: DictConfig, state: State) -> tf.Tensor:
     """
     cfg_physics = cfg.processes.iceflow.physics
     cfg_sliding = cfg_physics.sliding
-    fields = {
-        name: getattr(state, name) for name in cfg.processes.iceflow.unified.inputs
-    }
+    fields = {name: getattr(state, name) for name in cfg.processes.iceflow.inputs}
     if cfg_sliding.use_mask_gr and cfg_sliding.use_subgrid_gl:
         weight = weights_gr(
             state.thk,
@@ -53,7 +51,7 @@ def get_inputs_from_state(cfg: DictConfig, state: State) -> tf.Tensor:
 def get_solver_inputs_from_state(cfg: DictConfig, state: State) -> tf.Tensor:
     """Returns [N, ly, lx, C] non-overlapping patches (see split_field_into_patches)."""
     X = get_inputs_from_state(cfg, state)
-    framesizemax = cfg.processes.iceflow.unified.data_preparation.framesizemax
+    framesizemax = cfg.processes.iceflow.data_preparation.framesizemax
     dtype = normalize_precision(cfg.processes.iceflow.numerics.precision)
     return tf.cast(split_field_into_patches(X, framesizemax), dtype)
 

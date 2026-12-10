@@ -70,7 +70,7 @@ def _cfg(law, basis="q1", use_subgrid_gl=None, use_mask_gr=True, **sliding):
                         "water_density": RHO_WATER,
                         "sliding": sliding,
                     },
-                    "unified": {"inputs": inputs},
+                    "inputs": inputs,
                 }
             }
         },
@@ -295,7 +295,7 @@ def test_inputs_are_read_unchanged_without_subgrid(law):
         _cfg(law, use_subgrid_gl=False),
         _cfg(law, use_subgrid_gl=True, use_mask_gr=False),
     ):
-        inputs = cfg.processes.iceflow.unified.inputs
+        inputs = cfg.processes.iceflow.inputs
         np.testing.assert_array_equal(
             get_inputs_from_state(cfg, state).numpy(),
             _raw_inputs(state, inputs).numpy(),
@@ -308,7 +308,7 @@ def test_subgrid_weights_exactly_the_inputs_that_scale_the_friction(law):
     fieldin, _, _ = _random_case(6, "mixed")
     state = _state(fieldin)
     cfg = _cfg(law, use_subgrid_gl=True)
-    inputs = list(cfg.processes.iceflow.unified.inputs)
+    inputs = list(cfg.processes.iceflow.inputs)
     raw = _raw_inputs(state, inputs).numpy()
     weighted = get_inputs_from_state(cfg, state).numpy()
     weight = weights_gr(state.thk, state.topg, state.water_level, RATIO).numpy()

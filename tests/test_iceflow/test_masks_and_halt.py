@@ -84,7 +84,7 @@ def test_unified_cost_retains_grounded_but_not_floating_partial_cells(
             "processes": {
                 "iceflow": {
                     "physics": {"ice_density": 910.0, "water_density": 1000.0},
-                    "unified": {"inputs": ["thk", "usurf", "water_level"]},
+                    "inputs": ["thk", "usurf", "water_level"],
                 }
             }
         }
@@ -234,20 +234,18 @@ def test_rel_initial_is_available_from_halt_configuration():
             "processes": {
                 "iceflow": {
                     "numerics": {"precision": "double"},
-                    "unified": {
-                        "halt": {
-                            "freq": 1,
-                            "raise_on_failure": False,
-                            "success": [
-                                {
-                                    "criterion": "rel_initial",
-                                    "metric": "grad_u_norm",
-                                }
-                            ],
-                            "failure": [],
-                            "criteria": {"rel_initial": {"tol": 0.1, "ord": "l2"}},
-                            "metrics": {"grad_u_norm": {}},
-                        }
+                    "halt": {
+                        "freq": 1,
+                        "raise_on_failure": False,
+                        "success": [
+                            {
+                                "criterion": "rel_initial",
+                                "metric": "grad_u_norm",
+                            }
+                        ],
+                        "failure": [],
+                        "criteria": {"rel_initial": {"tol": 0.1, "ord": "l2"}},
+                        "metrics": {"grad_u_norm": {}},
                     },
                 }
             }
@@ -329,7 +327,7 @@ def test_abs_change_can_be_enabled_from_halt_configuration():
         Path(__file__).resolve().parents[2] / "igm/conf/processes/iceflow.yaml"
     )
     cfg = OmegaConf.create({"processes": OmegaConf.load(config_path)})
-    cfg_halt = cfg.processes.iceflow.unified.halt
+    cfg_halt = cfg.processes.iceflow.halt
     assert InterfaceHalt.get_halt_args(cfg)["crit_success"] == []
 
     cfg_halt.success = [

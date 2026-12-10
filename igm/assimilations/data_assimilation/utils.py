@@ -28,7 +28,7 @@ def resolve_friction_name(cfg, state=None) -> str:
             "supported: the ice flow reads its basal friction from tau_ref "
             "(the emulated/solved methods that used slidingco have been removed). "
             "Use 'tau_ref' in control_list (tau_ref = slidingco * u_ref^(1/m)) and "
-            "keep 'tau_ref' in processes.iceflow.unified.inputs."
+            "keep 'tau_ref' in processes.iceflow.inputs."
         )
     if cfg.assimilations.data_assimilation.cook.infer_params:
         raise ValueError(

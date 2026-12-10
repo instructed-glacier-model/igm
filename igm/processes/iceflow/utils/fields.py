@@ -47,11 +47,11 @@ def initialize_iceflow_fields(cfg: DictConfig, state: State) -> None:
     else:
         # The solve reads the water level from its input channels and falls
         # back to "no ocean", so an unlisted ocean makes floating ice grounded.
-        if "water_level" not in cfg.processes.iceflow.unified.inputs and bool(
+        if "water_level" not in cfg.processes.iceflow.inputs and bool(
             tf.reduce_any(state.water_level != WATER_LEVEL_NO_OCEAN)
         ):
             warnings.warn(
                 "The domain has an ocean (state.water_level) but 'water_level' "
-                "is not listed in processes.iceflow.unified.inputs: ice flow "
+                "is not listed in processes.iceflow.inputs: ice flow "
                 "will treat floating ice as grounded."
             )

@@ -5,7 +5,7 @@ def build_network_params(network_node, arch_cls, precision=None) -> dict:
     """Build the architecture's ``network_params`` dict from a config node.
 
     *network_node* is the network config block
-    (``cfg.processes.iceflow.unified.network``). Its ``params`` sub-dict holds
+    (``cfg.processes.iceflow.network``). Its ``params`` sub-dict holds
     the architecture hyperparameters; when it is empty, architectures that
     declare ``_LEGACY_FIELDS`` read the flat fields of the node instead.
     """

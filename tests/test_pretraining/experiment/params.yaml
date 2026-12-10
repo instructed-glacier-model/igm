@@ -13,26 +13,24 @@ defaults:
 
 processes:
   iceflow:
-    method: unified
     physics:
       sliding:
         tau_ref: 0.1
     numerics:
       Nz: 2
       precision: single
-    unified:
-      bcs: []
-      inputs: [thk, usurf, tau_ref]
-      mapping: network
-      network:
-        pretrained: false
-        architecture: CNN
-        print_summary: false
-        params:
-          nb_layers: 2
-          nb_out_filter: 4
-          conv_ker_size: 3
-          residual: false
+    bcs: []
+    inputs: [thk, usurf, tau_ref]
+    mapping: network
+    network:
+      pretrained: false
+      architecture: CNN
+      print_summary: false
+      params:
+        nb_layers: 2
+        nb_out_filter: 4
+        conv_ker_size: 3
+        residual: false
 
 assimilations:
   pretraining:

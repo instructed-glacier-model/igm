@@ -487,13 +487,11 @@ def test_banded_operator_dispatch(nz, periodic, expected_type):
             "processes": {
                 "iceflow": {
                     "numerics": {"precision": "double"},
-                    "unified": {
-                        "cg_newton": {
-                            "hvp_mode": "banded",
-                            "hvp_verify": False,
-                            "probe_mode": "fd",
-                            "probe_batch": 0,
-                        }
+                    "cg_newton": {
+                        "hvp_mode": "banded",
+                        "hvp_verify": False,
+                        "probe_mode": "fd",
+                        "probe_batch": 0,
                     },
                 }
             }
@@ -539,13 +537,11 @@ def test_molho_banded_operator_dispatch():
                         "precision": "double",
                         "basis_vertical": "molho",
                     },
-                    "unified": {
-                        "cg_newton": {
-                            "hvp_mode": "banded",
-                            "hvp_verify": False,
-                            "probe_mode": "autodiff",
-                            "probe_batch": 0,
-                        }
+                    "cg_newton": {
+                        "hvp_mode": "banded",
+                        "hvp_verify": False,
+                        "probe_mode": "autodiff",
+                        "probe_batch": 0,
                     },
                 }
             }
