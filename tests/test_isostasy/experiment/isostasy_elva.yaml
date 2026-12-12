@@ -1,0 +1,29 @@
+# @package _global_
+
+# ELVA (Bueler et al. 2007) under the disc that tests/test_isostasy/test_benchmarks.py generates.
+defaults:
+  - override /inputs: [load_ncdf]
+  - override /processes: [time, isostasy]
+  - override /outputs: [write_ncdf]
+
+core:
+  print_info: false
+
+inputs:
+  load_ncdf:
+    input_file: input.nc
+
+processes:
+  time:
+    start: -50000.0
+    end: 0.0
+    save: 1000.0
+    step_max: 100.0
+    cfl: 0
+  isostasy:
+    method: ELVA
+
+outputs:
+  write_ncdf:
+    output_file: isostasy.nc
+    vars_to_save: [bed_displacement, viscous_displacement, elastic_displacement, topg, thk]
