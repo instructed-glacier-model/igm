@@ -1,29 +1,29 @@
 numerics:
   Nz:
     Type: integer
-    Description: "Number of vertical layers for the enthalpy discretization."
+    Description: "Number of levels of the enthalpy grid in each ice column."
     Units: dimless
   vert_spacing:
     Type: float
-    Description: "Parameter controlling the vertical spacing; 1.0 means uniform, larger values concentrate points near the bed."
+    Description: "Parameter controlling the vertical spacing; 1.0 means uniform, larger values concentrate levels near the bed."
     Units: dimless
 solver:
-  margin_ice_thickness_limit:
-    Type: float
-    Description: "Thickness threshold for excluding thermal advection and strain heating near ice margins."
-    Units: m
   allow_basal_refreezing:
     Type: boolean
-    Description: "Allow negative basal melt rates (refreezing)."
+    Description: "Allow negative basal melt rates (refreezing); otherwise the basal melt rate is clipped at 0."
     Units: dimless
   correct_w_for_melt:
     Type: boolean
-    Description: "Correct thermal advection velocity for basal melting."
+    Description: "Include basal melting in the velocity of the ice across the thermal levels: the basal melt rate, or minus bmb when the thickness update applies the basal mass balance of the bmb process."
     Units: dimless
   override_basal_at_pmp:
     Type: boolean
-    Description: "Force basal enthalpy to be at pressure-melting point."
+    Description: "Prescribe the pressure-melting point at the base of every column, instead of the cold/temperate and dry/wet basal conditions."
     Units: dimless
+  margin_ice_thickness_limit:
+    Type: float
+    Description: "A column is in the thermal margin if it is ice-free or one of its eight neighbours is thinner than this, before or after the thickness update; there, thermal advection and strain heating are switched off. Must be positive."
+    Units: m
   vertical_update_freq:
     Type: float
     Description: "Update the vertical part of the enthalpy (heat sources, boundary conditions, implicit vertical solve, drainage) every X years, over the time since its last update; horizontal advection, limited by the CFL condition, runs at every time step. 0 updates it every step. In between, the enthalpy is only advected horizontally and the basal melt rate keeps its last value, so saved fields can lag the vertical part by less than X years; forcing that varies faster than X is sampled at the updates."
@@ -35,11 +35,11 @@ thermal:
     Units: K
   T_pmp_ref:
     Type: float
-    Description: "Reference pressure melting point temperature."
+    Description: "Melting point of ice at zero pressure, from which the pressure-melting point decreases with depth."
     Units: K
   T_ref:
     Type: float
-    Description: "Reference temperature for enthalpy calculations."
+    Description: "Reference temperature of the enthalpy: E = c_ice (T - T_ref) for cold ice."
     Units: K
   c_ice:
     Type: float
@@ -47,7 +47,7 @@ thermal:
     Units: J kg^{-1} K^{-1}
   L_ice:
     Type: float
-    Description: "Latent heat of fusion for ice."
+    Description: "Latent heat of fusion of ice."
     Units: J kg^{-1}
   k_ice:
     Type: float
@@ -55,125 +55,29 @@ thermal:
     Units: W m^{-1} K^{-1}
   K_ratio:
     Type: float
-    Description: "Ratio of temperate to cold ice thermal diffusivity."
+    Description: "Ratio of the temperate to the cold ice diffusivity of enthalpy."
     Units: dimless
   basal_heat_flux_ref:
     Type: float
-    Description: "Reference geothermal heat flux (used when not specified in state)."
+    Description: "Geothermal heat flux where basal_heat_flux is not given as input; with the bedrock_temperature module, it is applied at the bottom of the bedrock layer."
     Units: W m^{-2}
   beta:
     Type: float
-    Description: "Clausius-Clapeyron constant."
+    Description: "Clausius-Clapeyron constant: decrease of the melting point with pressure."
     Units: K Pa^{-1}
 surface:
   T_offset:
     Type: float
-    Description: "Temperature offset for surface conditions."
-    Units: °C
-arrhenius:
-  A_cold:
-    Type: float
-    Description: "Pre-exponential factor for cold ice."
-    Units: Pa^{-n} s^{-1}
-  A_warm:
-    Type: float
-    Description: "Pre-exponential factor for warm ice."
-    Units: Pa^{-n} s^{-1}
-  Q_cold:
-    Type: float
-    Description: "Activation energy for cold ice."
-    Units: J mol^{-1}
-  Q_warm:
-    Type: float
-    Description: "Activation energy for warm ice."
-    Units: J mol^{-1}
-  T_threshold:
-    Type: float
-    Description: "Temperature threshold between cold and warm regimes."
+    Description: "Offset added to the air temperature; its time mean, capped at 0 °C, is the temperature of the ice surface."
     Units: K
-  omega_coef:
-    Type: float
-    Description: "Water content enhancement coefficient."
-    Units: dimless
-  omega_max:
-    Type: float
-    Description: "Maximum water content for enhancement."
-    Units: dimless
-  R:
-    Type: float
-    Description: "Universal gas constant."
-    Units: J mol^{-1} K^{-1}
-till:
-  friction:
-    phi:
-      Type: float
-      Description: "Till friction angle (uniform case)."
-      Units: °
-    phi_min:
-      Type: float
-      Description: "Friction angle at bed_min."
-      Units: °
-    phi_max:
-      Type: float
-      Description: "Friction angle at bed_max."
-      Units: °
-    bed_min:
-      Type: float
-      Description: "Minimum bed elevation for interpolation."
-      Units: m
-    bed_max:
-      Type: float
-      Description: "Maximum bed elevation for interpolation."
-      Units: m
-    tauc_min:
-      Type: float
-      Description: "Minimum yield stress."
-      Units: Pa
-    tauc_max:
-      Type: float
-      Description: "Maximum yield stress."
-      Units: Pa
-    tauc_ice_free:
-      Type: float
-      Description: "Yield stress for ice-free areas."
-      Units: Pa
-    u_ref:
-      Type: float
-      Description: "Reference sliding velocity."
-      Units: m yr^{-1}
-  hydro:
-    h_water_till_max:
-      Type: float
-      Description: "Maximum till water layer thickness."
-      Units: m
-    N_ref:
-      Type: float
-      Description: "Reference effective pressure."
-      Units: Pa
-    e_ref:
-      Type: float
-      Description: "Reference void ratio."
-      Units: dimless
-    C_c:
-      Type: float
-      Description: "Till compressibility coefficient."
-      Units: dimless
-    delta:
-      Type: float
-      Description: "Minimum effective pressure fraction."
-      Units: dimless
-    drainage_rate:
-      Type: float
-      Description: "Till drainage rate."
-      Units: m yr^{-1}
 drainage:
   water_density:
     Type: float
-    Description: "Water density constant."
+    Description: "Density of the drained water."
     Units: kg m^{-3}
   drain_ice_column:
     Type: boolean
-    Description: "Enable water drainage through ice column."
+    Description: "Drain the water of temperate ice in excess of omega_target to the bed, where it adds to the basal melt rate."
     Units: dimless
   omega_target:
     Type: float
