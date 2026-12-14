@@ -41,3 +41,5 @@ ice_surface_temp: T_s
 bmelt: basal_melt_rate
 tillwat: h_water_till
 bheatflx: basal_heat_flux
+litho_temp: T_bedrock
+heat_flux_from_bedrock: bedrock_heat_flux
