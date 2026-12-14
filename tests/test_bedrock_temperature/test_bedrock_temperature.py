@@ -22,6 +22,7 @@ from igm.processes.bedrock_temperature.column import (
     forward_sweep,
     heat_content,
 )
+from igm.processes.bedrock_temperature.top import compute_top_tf
 
 pytestmark = [pytest.mark.fast, pytest.mark.unit]
 
@@ -80,25 +81,35 @@ def test_heat_content_changes_by_the_net_flux():
 # --- Bedrock coupled to the enthalpy module ---
 
 
-def setup(dt, thk=400.0, air_temp=-20.0, flux=0.065):
-    """Ice of uniform thickness at rest on a dry bed."""
+def config():
+    """The default configuration, with a fixed geometry and no basal mass balance."""
     cfg = load_yaml_recursive(
         os.path.join(igm.__path__[0], "conf"), exclude=["assimilations/pretraining"]
     )
-    # Fixed geometry, no ocean
     del cfg.processes.thk
     del cfg.processes.bmb
+    return cfg
+
+
+def setup(dt, thk=400.0, air_temp=-20.0, flux=0.065, topg=0.0, inputs=None):
+    """Ice at rest on a dry bed, uniform unless thk/topg are (NY, NX) arrays.
+
+    inputs: further fields set before the modules are initialized.
+    """
+    cfg = config()
     nz_u = cfg.processes.iceflow.numerics.Nz
+    thk = np.broadcast_to(np.float32(thk), (NY, NX))
+    topg = np.broadcast_to(np.float32(topg), (NY, NX))
 
     state = State()
     state.x = tf.constant(np.arange(NX, dtype=np.float32) * 1000.0)
     state.y = tf.constant(np.arange(NY, dtype=np.float32) * 1000.0)
     state.dx = tf.Variable(1000.0, trainable=False)
     state.dX = tf.Variable(tf.fill((NY, NX), 1000.0), trainable=False)
-    state.thk = tf.Variable(tf.fill((NY, NX), thk))
-    state.topg = tf.Variable(tf.zeros((NY, NX)))
-    state.lsurf = tf.zeros((NY, NX))
-    state.usurf = tf.Variable(tf.fill((NY, NX), thk))
+    state.thk = tf.Variable(thk)
+    state.topg = tf.Variable(topg)
+    state.lsurf = tf.constant(topg)
+    state.usurf = tf.Variable(topg + thk)
     state.it = 0
     state.t = tf.Variable(0.0, trainable=False)
     state.dt = tf.Variable(dt, trainable=False)
@@ -109,6 +120,8 @@ def setup(dt, thk=400.0, air_temp=-20.0, flux=0.065):
     state.U = tf.zeros((nz_u, NY, NX))
     state.V = tf.zeros((nz_u, NY, NX))
     state.W = tf.zeros((nz_u, NY, NX))
+    for name, value in (inputs or {}).items():
+        setattr(state, name, value)
 
     bedrock_temperature.initialize(cfg, state)
     enthalpy.initialize(cfg, state)
@@ -238,3 +251,124 @@ def test_must_be_listed_before_enthalpy():
     cfg, state = setup(dt=1.0)
     with pytest.raises(ValueError, match="before 'enthalpy'"):
         bedrock_temperature.initialize(cfg, state)
+
+
+def test_heat_flux_is_saved_before_the_first_step():
+    # Output at the start: no step yet with the time module listed first (dt = 0),
+    # nor with a vertical update every 20 years
+    for dt, freq in [(0.0, 0.0), (5.0, 20.0)]:
+        cfg, state = setup(dt=dt)
+        cfg.processes.enthalpy.solver.vertical_update_freq = freq
+        state.t.assign(dt)
+        step(cfg, state)
+        bedrock_temperature.compute_diagnostics(
+            cfg, state, {"T_bedrock", "bedrock_heat_flux"}
+        )
+        np.testing.assert_allclose(state.bedrock_heat_flux.numpy(), 0.065, rtol=1e-4)
+
+
+def test_restart_continues_the_run():
+    cfg, state = setup(dt=20.0)
+    thermal = cfg.processes.enthalpy.thermal
+    state.E = thermal.c_ice * (263.15 - thermal.T_ref) * tf.ones_like(state.E)
+    step(cfg, state, 10)
+    bedrock_temperature.compute_diagnostics(cfg, state)
+    saved = dict(
+        T_bedrock=state.T_bedrock,
+        geothermal_heat_flux=state.geothermal_heat_flux,
+        basal_heat_flux=state.basal_heat_flux,
+    )
+    E = state.E
+    step(cfg, state, 10)
+    T_bed, T_ice = temperatures(cfg, state)
+
+    cfg_r, restart = setup(dt=20.0, inputs=saved)
+    restart.E = E
+    step(cfg_r, restart, 10)
+    T_bed_r, T_ice_r = temperatures(cfg_r, restart)
+
+    # Equal up to the rounding of T_bedrock, saved in K
+    np.testing.assert_allclose(T_bed_r, T_bed, atol=1e-4)
+    np.testing.assert_allclose(T_ice_r, T_ice, atol=1e-4)
+
+
+def test_restart_keeps_the_ice_base_with_the_time_module_first():
+    # The first update of the restart has dt = 0: the ice base keeps the saved flux
+    cfg, state = setup(dt=20.0)
+    thermal = cfg.processes.enthalpy.thermal
+    state.E = thermal.c_ice * (263.15 - thermal.T_ref) * tf.ones_like(state.E)
+    step(cfg, state, 10)
+    bedrock_temperature.compute_diagnostics(cfg, state)
+    saved = dict(
+        T_bedrock=state.T_bedrock,
+        geothermal_heat_flux=state.geothermal_heat_flux,
+        bedrock_heat_flux=state.bedrock_heat_flux,
+    )
+
+    cfg_r, restart = setup(dt=0.0, inputs=saved)
+    restart.E = state.E
+    step(cfg_r, restart)
+    bedrock_temperature.compute_diagnostics(cfg_r, restart)
+
+    np.testing.assert_allclose(restart.E, state.E, rtol=1e-6)
+    np.testing.assert_allclose(
+        restart.bedrock_heat_flux, state.bedrock_heat_flux, rtol=1e-6
+    )
+
+
+def test_restart_needs_the_geothermal_flux_and_the_same_levels():
+    nz = config().processes.bedrock_temperature.numerics.Nz
+    T_bedrock = tf.fill((nz, NY, NX), 270.0)
+    with pytest.raises(ValueError, match="without geothermal_heat_flux"):
+        setup(dt=1.0, inputs=dict(T_bedrock=T_bedrock))
+    with pytest.raises(ValueError, match="levels"):
+        setup(
+            dt=1.0,
+            inputs=dict(
+                T_bedrock=T_bedrock[1:], geothermal_heat_flux=tf.fill((NY, NX), 0.065)
+            ),
+        )
+
+
+def test_vertical_spacing_below_one_is_refused():
+    cfg = config()
+    cfg.processes.bedrock_temperature.numerics.vert_spacing = 0.5
+    state = State()
+    state.thk = tf.zeros((NY, NX))
+    with pytest.raises(ValueError, match="vert_spacing"):
+        bedrock_temperature.initialize(cfg, state)
+
+
+def test_ice_free_columns_keep_the_geothermal_flux():
+    # Ice-free land (top at the mean air temperature) and ice-free ocean (top at the
+    # pressure-melting point of the water column), next to grounded ice
+    thk = np.full((NY, NX), 400.0, np.float32)
+    topg = np.zeros((NY, NX), np.float32)
+    thk[0, 0], topg[0, 0] = 0.0, 100.0
+    thk[0, 1], topg[0, 1] = 0.0, -500.0
+    cfg, state = setup(
+        dt=50.0, thk=thk, topg=topg, inputs=dict(water_level=tf.zeros((NY, NX)))
+    )
+    step(cfg, state, 20)
+    T_bed, _ = temperatures(cfg, state)
+
+    thermal = cfg.processes.enthalpy.thermal
+    physics = cfg.processes.iceflow.physics
+    T_seafloor = (
+        thermal.T_pmp_ref
+        - thermal.beta * physics.water_density * physics.gravity_cst * 500.0
+    )
+    np.testing.assert_allclose(T_bed[-1, 0, 0], 253.15, atol=1e-3)
+    np.testing.assert_allclose(T_bed[-1, 0, 1], T_seafloor, atol=1e-3)
+    np.testing.assert_allclose(state.bedrock_heat_flux.numpy()[0, :2], 0.065, rtol=1e-3)
+
+
+def test_time_step_changes_do_not_retrace():
+    cfg, state = setup(dt=1.0)
+    step(cfg, state)
+    compiled = [forward_sweep, back_substitute, compute_top_tf]
+    traces = [fn.experimental_get_tracing_count() for fn in compiled]
+    for dt in [2.0, 0.5, 3.0]:
+        state.dt.assign(dt)
+        step(cfg, state)
+    assert [fn.experimental_get_tracing_count() for fn in compiled] == traces

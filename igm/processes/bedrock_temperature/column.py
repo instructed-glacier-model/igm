@@ -26,6 +26,11 @@ This flux is the energy balance of the column (it includes the heat stored in
 the top half volume), so that the heat content of the bedrock changes by
 exactly (geothermal flux - G0) * dt. The back-substitution then gives the
 temperature once T_top is known.
+
+Both are compiled with XLA, which unrolls the per-level loops instead of
+running a few hundred eager operations, and keeps the energy balance as exact
+as in eager mode (a plain tf.function graph rewrites the arithmetic and loses
+a factor of about 5 in float32).
 """
 
 from typing import Tuple
@@ -43,6 +48,7 @@ def heat_content(T: tf.Tensor, dz: tf.Tensor, rho_c: float) -> tf.Tensor:
     return rho_c * tf.reduce_sum(control_volumes(dz) * T, axis=0)
 
 
+@tf.function(jit_compile=True)
 def forward_sweep(
     T: tf.Tensor,
     geothermal_heat_flux: tf.Tensor,
@@ -91,6 +97,7 @@ def forward_sweep(
     return tf.stack(p, axis=0), tf.stack(s, axis=0), flux_ref, conductance
 
 
+@tf.function(jit_compile=True)
 def back_substitute(p: tf.Tensor, s: tf.Tensor, T_top: tf.Tensor) -> tf.Tensor:
     """Temperature of the column (N, ny, nx) given that of its top level."""
     p = tf.unstack(p, axis=0)

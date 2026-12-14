@@ -1,7 +1,7 @@
 numerics:
   Nz:
     Type: integer
-    Description: "Number of levels in the bedrock."
+    Description: "Number of levels in the bedrock, at least 3."
     Units: dimless
   depth:
     Type: float
@@ -9,7 +9,7 @@ numerics:
     Units: m
   vert_spacing:
     Type: float
-    Description: "Parameter controlling the vertical spacing; 1.0 means uniform, larger values concentrate levels near the top of the bedrock."
+    Description: "Parameter controlling the vertical spacing, at least 1.0; 1.0 means uniform, larger values concentrate levels near the top of the bedrock (the stretching of the enthalpy grid)."
     Units: dimless
 thermal:
   k_bedrock:

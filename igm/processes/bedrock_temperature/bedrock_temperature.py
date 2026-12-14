@@ -13,7 +13,8 @@ column, and ``state.basal_heat_flux`` becomes the flux leaving the top of the
 bedrock: the bedrock stores and releases heat as the temperature above it
 changes.
 
-List ``bedrock_temperature`` before ``enthalpy`` in the processes. Each update
+List ``bedrock_temperature`` immediately before ``enthalpy`` in the processes.
+Each update
 
   1. completes the previous step, now that the enthalpy module has given the
      temperature at the ice base at the end of it;
@@ -29,14 +30,17 @@ precision accurate enough for the small temperature differences that make up
 the flux; ``state.T_bedrock`` is in K, bottom level first.
 """
 
+from typing import Optional, Tuple
+
 import tensorflow as tf
 from omegaconf import DictConfig
 
 from igm.common import State
 from igm.processes.enthalpy.enthalpy import vertical_update_dt
+from igm.processes.iceflow.discretization.vertical.utils import compute_zeta
 
 from .column import back_substitute, forward_sweep, heat_content
-from .top import compute_ice_base_temperature, compute_top
+from .top import compute_top
 
 SPY = 31556926.0
 
@@ -48,15 +52,18 @@ class BedrockTemperature:
     dz: tf.Tensor  # level spacings (m), (N-1, 1, 1)
     theta: tf.Tensor = None  # temperature minus T_pmp_ref (K), (N, ny, nx)
     pending: dict = None  # step eliminated but not yet back-substituted
-    heat_flux_top: tf.Tensor = None  # flux that left the top in the last step (W m^-2)
+    heat_flux_top: tf.Tensor = None  # top flux, last step or initial profile (W m^-2)
 
 
-def compute_grid(cfg: DictConfig):
-    """Level elevations (m, <= 0, bottom first) and spacings of the bedrock."""
+def compute_grid(cfg: DictConfig) -> Tuple[tf.Tensor, tf.Tensor]:
+    """Level elevations (m, <= 0, bottom first) and spacings of the bedrock.
+
+    The levels follow the stretched grid of the ice (``compute_zeta``),
+    measured downwards from the top of the bedrock, so they are finer near it.
+    """
     cfg_numerics = cfg.processes.bedrock_temperature.numerics
-    slope = 1.0 / cfg_numerics.vert_spacing
-    xi = tf.linspace(1.0, 0.0, cfg_numerics.Nz)
-    z = -cfg_numerics.depth * (slope * xi + (1.0 - slope) * xi**2)
+    depth_fraction = compute_zeta(cfg_numerics.Nz, 1.0 / cfg_numerics.vert_spacing)
+    z = -cfg_numerics.depth * tf.reverse(depth_fraction, axis=[0])
     dz = (z[1:] - z[:-1])[:, None, None]
     return z, dz
 
@@ -69,11 +76,36 @@ def initialize(cfg: DictConfig, state: State) -> None:
         )
     if hasattr(state, "tlast_vertical_update"):
         raise ValueError(
-            "Place 'bedrock_temperature' before 'enthalpy' in the process list."
+            "Place 'bedrock_temperature' immediately before 'enthalpy' in the "
+            "process list."
         )
-    cfg_bedrock = cfg.processes.bedrock_temperature
-    if cfg_bedrock.numerics.Nz < 3:
+    cfg_numerics = cfg.processes.bedrock_temperature.numerics
+    if cfg_numerics.Nz < 3:
         raise ValueError("bedrock_temperature.numerics.Nz must be at least 3.")
+    if cfg_numerics.vert_spacing < 1.0:
+        raise ValueError(
+            "bedrock_temperature.numerics.vert_spacing must be at least 1."
+        )
+
+    # Fields given as input (T_bedrock for a restart)
+    has_T_bedrock = hasattr(state, "T_bedrock")
+    has_geothermal_heat_flux = hasattr(state, "geothermal_heat_flux")
+    has_basal_heat_flux = hasattr(state, "basal_heat_flux")
+    has_bedrock_heat_flux = hasattr(state, "bedrock_heat_flux")
+
+    # A saved basal_heat_flux is the top-of-bedrock flux, not the geothermal flux
+    if has_T_bedrock and not has_geothermal_heat_flux:
+        raise ValueError(
+            "bedrock_temperature: T_bedrock is given without geothermal_heat_flux. "
+            "Give both (e.g. save T_bedrock and geothermal_heat_flux for a restart): "
+            "basal_heat_flux saved with this module is the flux at the top of the "
+            "bedrock."
+        )
+    if has_T_bedrock and state.T_bedrock.shape[0] != cfg_numerics.Nz:
+        raise ValueError(
+            f"bedrock_temperature: T_bedrock has {state.T_bedrock.shape[0]} levels, "
+            f"but numerics.Nz is {cfg_numerics.Nz}."
+        )
 
     bedrock = BedrockTemperature()
     bedrock.z, bedrock.dz = compute_grid(cfg)
@@ -81,8 +113,8 @@ def initialize(cfg: DictConfig, state: State) -> None:
 
     # The flux read as input is the geothermal flux; from now on
     # state.basal_heat_flux is the flux at the top of the bedrock.
-    if not hasattr(state, "geothermal_heat_flux"):
-        if hasattr(state, "basal_heat_flux"):
+    if not has_geothermal_heat_flux:
+        if has_basal_heat_flux:
             state.geothermal_heat_flux = tf.identity(state.basal_heat_flux)
         else:
             flux_ref = cfg.processes.enthalpy.thermal.basal_heat_flux_ref
@@ -90,28 +122,43 @@ def initialize(cfg: DictConfig, state: State) -> None:
     state.basal_heat_flux = tf.identity(state.geothermal_heat_flux)
 
     # Restart from a bedrock temperature read as input (K)
-    if hasattr(state, "T_bedrock"):
+    if has_T_bedrock:
         bedrock.theta = state.T_bedrock - cfg.processes.enthalpy.thermal.T_pmp_ref
+        # The saved top flux, else that of the profile (without the top half volume)
+        if has_bedrock_heat_flux:
+            bedrock.heat_flux_top = tf.identity(state.bedrock_heat_flux)
+        else:
+            bedrock.heat_flux_top = _top_flux_from_profile(cfg, bedrock)
+        # The ice base receives the top flux until the first bedrock step
+        state.basal_heat_flux = bedrock.heat_flux_top
 
 
-def _bootstrap(cfg: DictConfig, state: State) -> None:
+def _top_flux_from_profile(cfg: DictConfig, bedrock: BedrockTemperature) -> tf.Tensor:
+    """Heat flux conducted out of the top of the current profile (W m^-2)."""
+    k = cfg.processes.bedrock_temperature.thermal.k_bedrock
+    return k * (bedrock.theta[-2] - bedrock.theta[-1]) / bedrock.dz[-1]
+
+
+def _bootstrap(cfg: DictConfig, state: State, T_top: tf.Tensor) -> None:
     """Steady profile: linear in depth, from the top temperature and the geothermal flux."""
     bedrock = state.bedrock_temperature
-    cfg_thermal = cfg.processes.enthalpy.thermal
+    T_pmp_ref = cfg.processes.enthalpy.thermal.T_pmp_ref
     k = cfg.processes.bedrock_temperature.thermal.k_bedrock
 
-    _, T_top = compute_top(cfg, state)
     depth = -bedrock.z[:, None, None]
-    theta_top = T_top - cfg_thermal.T_pmp_ref
+    theta_top = T_top - T_pmp_ref
     bedrock.theta = theta_top[None] + state.geothermal_heat_flux[None] * depth / k
+    bedrock.heat_flux_top = _top_flux_from_profile(cfg, bedrock)
 
 
-def _evaluate(cfg: DictConfig, state: State):
-    """Bedrock temperature and top flux of the pending step, from the current ice base."""
+def _evaluate(
+    cfg: DictConfig, state: State, T_ice: tf.Tensor
+) -> Tuple[tf.Tensor, tf.Tensor]:
+    """Temperature and top flux of the pending step, from the ice base temperature."""
     pending = state.bedrock_temperature.pending
     T_pmp_ref = cfg.processes.enthalpy.thermal.T_pmp_ref
 
-    theta_ice = compute_ice_base_temperature(cfg, state) - T_pmp_ref
+    theta_ice = T_ice - T_pmp_ref
     theta_top = tf.where(pending["coupled"], theta_ice, pending["theta_ref"])
 
     theta = back_substitute(pending["p"], pending["s"], theta_top)
@@ -121,27 +168,32 @@ def _evaluate(cfg: DictConfig, state: State):
     return theta, heat_flux_top
 
 
-def _complete(cfg: DictConfig, state: State) -> None:
+def _complete(cfg: DictConfig, state: State, T_ice: tf.Tensor) -> None:
     bedrock = state.bedrock_temperature
-    bedrock.theta, bedrock.heat_flux_top = _evaluate(cfg, state)
+    bedrock.theta, bedrock.heat_flux_top = _evaluate(cfg, state, T_ice)
     bedrock.pending = None
 
 
-def _prepare(cfg: DictConfig, state: State, dt: tf.Tensor) -> None:
+def _prepare(
+    cfg: DictConfig,
+    state: State,
+    dt: tf.Tensor,
+    coupled: tf.Tensor,
+    T_top: tf.Tensor,
+) -> None:
     bedrock = state.bedrock_temperature
-    cfg_bedrock = cfg.processes.bedrock_temperature
-    cfg_thermal = cfg_bedrock.thermal
+    cfg_thermal = cfg.processes.bedrock_temperature.thermal
     T_pmp_ref = cfg.processes.enthalpy.thermal.T_pmp_ref
 
-    coupled, T_top = compute_top(cfg, state)
     theta_ref = T_top - T_pmp_ref
 
+    # A tensor time step: a Python float would retrace the sweep at each new value
     p, s, flux_ref, conductance = forward_sweep(
         bedrock.theta,
         state.geothermal_heat_flux,
         theta_ref,
         bedrock.dz,
-        dt * SPY,
+        tf.convert_to_tensor(dt * SPY, tf.float32),
         cfg_thermal.k_bedrock,
         cfg_thermal.bedrock_density * cfg_thermal.c_bedrock,
     )
@@ -174,27 +226,32 @@ def update(cfg: DictConfig, state: State) -> None:
 
     bedrock = state.bedrock_temperature
 
-    if bedrock.theta is None:
-        _bootstrap(cfg, state)
-
-    if bedrock.pending is not None:
-        _complete(cfg, state)
-
     # Same step as the vertical update of the enthalpy, when it is due
     dt = vertical_update_dt(cfg, state)
-    if dt is not None and float(dt) > 0.0:
-        _prepare(cfg, state, dt)
+    prepare = dt is not None and float(dt) > 0.0
+
+    if bedrock.theta is None or bedrock.pending is not None or prepare:
+        T_ice, coupled, T_top = compute_top(cfg, state)
+        if bedrock.theta is None:
+            _bootstrap(cfg, state, T_top)
+        if bedrock.pending is not None:
+            _complete(cfg, state, T_ice)
+        if prepare:
+            _prepare(cfg, state, dt, coupled, T_top)
 
 
 def finalize(cfg: DictConfig, state: State) -> None:
     pass
 
 
-def compute_diagnostics(cfg: DictConfig, state: State, requested=None) -> None:
+def compute_diagnostics(
+    cfg: DictConfig, state: State, requested: Optional[set] = None
+) -> None:
     """Bedrock temperature (K) and heat flux at its top (W m^-2) at the end of the step."""
     bedrock = state.bedrock_temperature
     if bedrock.pending is not None:
-        theta, heat_flux_top = _evaluate(cfg, state)
+        T_ice, _, _ = compute_top(cfg, state)
+        theta, heat_flux_top = _evaluate(cfg, state, T_ice)
     else:
         theta, heat_flux_top = bedrock.theta, bedrock.heat_flux_top
     if theta is None:
@@ -205,8 +262,7 @@ def compute_diagnostics(cfg: DictConfig, state: State, requested=None) -> None:
         "bedrock_heat_flux": heat_flux_top,
     }
     for var in requested if requested is not None else computed:
-        if computed[var] is not None:
-            setattr(state, var, computed[var])
+        setattr(state, var, computed[var])
 
 
 def compute_heat_content(cfg: DictConfig, state: State) -> tf.Tensor:
