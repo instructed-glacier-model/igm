@@ -259,7 +259,22 @@ basal_heat_flux:
   Module: enthalpy
   Shape: (ny, nx)
   Units: W m^{-2}
-  Description: "Geothermal heat flux"
+  Description: "Heat flux at the base of the ice from below: the geothermal heat flux, or the flux at the top of the bedrock with the bedrock_temperature module"
+geothermal_flux:
+  Module: bedrock_temperature
+  Shape: (ny, nx)
+  Units: W m^{-2}
+  Description: "Geothermal heat flux at the bottom of the bedrock layer"
+T_bedrock:
+  Module: bedrock_temperature
+  Shape: (nz, ny, nx)
+  Units: K
+  Description: "Bedrock temperature, bottom level first"
+bedrock_heat_flux:
+  Module: bedrock_temperature
+  Shape: (ny, nx)
+  Units: W m^{-2}
+  Description: "Heat flux leaving the top of the bedrock"
 
 ocean_temp:
   Module: ocean

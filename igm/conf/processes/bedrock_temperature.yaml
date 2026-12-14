@@ -1,0 +1,12 @@
+bedrock_temperature:
+  # List bedrock_temperature BEFORE enthalpy in the processes.
+  numerics:
+    Nz: 21                             # number of levels in the bedrock
+    depth: 1000.0                      # thickness of the bedrock layer [m]
+    vert_spacing: 4.0                  # 1.0: uniform; larger: finer levels near the top
+  thermal:
+    k_bedrock: 3.0                     # thermal conductivity [W m-1 K-1]
+    rho_bedrock: 3300.0                # density [kg m-3]
+    c_bedrock: 1000.0                  # specific heat capacity [J kg-1 K-1]
+  surface:
+    T_offset: 0.0                      # ice-free ground minus mean air temperature [K]

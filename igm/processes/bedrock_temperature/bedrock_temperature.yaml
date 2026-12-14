@@ -1,0 +1,7 @@
+description: Solve the heat equation in the bedrock below the ice and give the enthalpy module its basal heat flux
+category: lithosphere
+type: experimental #  `core`, `community`, `experimental`, or `deprecated`
+authors: []
+needs: [thk, topg, E, air_temp]
+updates: [basal_heat_flux, T_bedrock]
+diagnostics: [T_bedrock, bedrock_heat_flux]

@@ -3,6 +3,8 @@
 # Copyright (C) 2021-2025 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
+from typing import Optional
+
 import tensorflow as tf
 from omegaconf import DictConfig
 
@@ -33,6 +35,22 @@ def initialize(cfg: DictConfig, state: State) -> None:
         state.tlast_vertical_update = tf.Variable(state.t, trainable=False)
 
 
+def vertical_update_dt(cfg: DictConfig, state: State) -> Optional[tf.Tensor]:
+    """Time covered by the vertical update of this step (yr), None if not due.
+
+    The vertical part is updated every vertical_update_freq years, over the
+    time since its last update (every step, over state.dt, if 0). The
+    bedrock_temperature module, solved together with it, follows the same schedule.
+    """
+    freq = cfg.processes.enthalpy.solver.vertical_update_freq
+    if freq <= 0.0:
+        return state.dt
+    if state.tlast_vertical_update is None:
+        state.tlast_vertical_update = tf.Variable(state.t, trainable=False)
+    dt = state.t - state.tlast_vertical_update
+    return dt if dt >= freq else None
+
+
 def update(cfg: DictConfig, state: State) -> None:
     """Update enthalpy and derived fields."""
     if hasattr(state, "logger"):
@@ -45,15 +63,10 @@ def update(cfg: DictConfig, state: State) -> None:
     update_horizontal(cfg, state, margin, x_mask, y_mask)
 
     # Vertical part (implicit), every vertical_update_freq years
-    freq = cfg.processes.enthalpy.solver.vertical_update_freq
-    if freq <= 0.0:
-        update_vertical(cfg, state, state.dt, w, margin)
-    else:
-        if state.tlast_vertical_update is None:
-            state.tlast_vertical_update = tf.Variable(state.t, trainable=False)
-        dt = state.t - state.tlast_vertical_update
-        if dt >= freq:
-            update_vertical(cfg, state, dt, w, margin)
+    dt = vertical_update_dt(cfg, state)
+    if dt is not None:
+        update_vertical(cfg, state, dt, w, margin)
+        if getattr(state, "tlast_vertical_update", None) is not None:
             state.tlast_vertical_update.assign(state.t)
 
 
