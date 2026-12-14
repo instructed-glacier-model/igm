@@ -7,7 +7,7 @@
 
 The enthalpy module takes the heat flux at the base of the ice from
 ``state.basal_heat_flux``. Without this module that field is the geothermal
-flux. With it, the geothermal flux (``state.geothermal_flux``) is applied at
+flux. With it, the geothermal flux (``state.geothermal_heat_flux``) is applied at
 the bottom of a bedrock layer in which the heat equation is solved, column by
 column, and ``state.basal_heat_flux`` becomes the flux leaving the top of the
 bedrock: the bedrock stores and releases heat as the temperature above it
@@ -19,7 +19,8 @@ List ``bedrock_temperature`` before ``enthalpy`` in the processes. Each update
      temperature at the ice base at the end of it;
   2. eliminates the bedrock levels for the new step, and gives the enthalpy
      module the basal heat flux as a linear function of the basal temperature,
-         flux = basal_heat_flux - basal_heat_flux_dT * (T_base - basal_heat_flux_T_ref),
+         flux = basal_heat_flux
+              - basal_heat_flux_conductance * (T_base - basal_heat_flux_T_ref),
      which the enthalpy module applies as a Robin condition. Ice and bedrock
      are then solved as one system, stable for any time step.
 
@@ -80,13 +81,13 @@ def initialize(cfg: DictConfig, state: State) -> None:
 
     # The flux read as input is the geothermal flux; from now on
     # state.basal_heat_flux is the flux at the top of the bedrock.
-    if not hasattr(state, "geothermal_flux"):
+    if not hasattr(state, "geothermal_heat_flux"):
         if hasattr(state, "basal_heat_flux"):
-            state.geothermal_flux = tf.identity(state.basal_heat_flux)
+            state.geothermal_heat_flux = tf.identity(state.basal_heat_flux)
         else:
             flux_ref = cfg.processes.enthalpy.thermal.basal_heat_flux_ref
-            state.geothermal_flux = flux_ref * tf.ones_like(state.thk)
-    state.basal_heat_flux = tf.identity(state.geothermal_flux)
+            state.geothermal_heat_flux = flux_ref * tf.ones_like(state.thk)
+    state.basal_heat_flux = tf.identity(state.geothermal_heat_flux)
 
     # Restart from a bedrock temperature read as input (K)
     if hasattr(state, "T_bedrock"):
@@ -101,9 +102,8 @@ def _bootstrap(cfg: DictConfig, state: State) -> None:
 
     _, T_top = compute_top(cfg, state)
     depth = -bedrock.z[:, None, None]
-    bedrock.theta = (
-        (T_top - cfg_thermal.T_pmp_ref)[None] + state.geothermal_flux[None] * depth / k
-    )
+    theta_top = T_top - cfg_thermal.T_pmp_ref
+    bedrock.theta = theta_top[None] + state.geothermal_heat_flux[None] * depth / k
 
 
 def _evaluate(cfg: DictConfig, state: State):
@@ -115,7 +115,7 @@ def _evaluate(cfg: DictConfig, state: State):
     theta_top = tf.where(pending["coupled"], theta_ice, pending["theta_ref"])
 
     theta = back_substitute(pending["p"], pending["s"], theta_top)
-    heat_flux_top = pending["flux_ref"] - pending["dflux_dT"] * (
+    heat_flux_top = pending["flux_ref"] - pending["conductance"] * (
         theta_top - pending["theta_ref"]
     )
     return theta, heat_flux_top
@@ -136,25 +136,29 @@ def _prepare(cfg: DictConfig, state: State, dt: tf.Tensor) -> None:
     coupled, T_top = compute_top(cfg, state)
     theta_ref = T_top - T_pmp_ref
 
-    p, s, flux_ref, dflux_dT = forward_sweep(
+    p, s, flux_ref, conductance = forward_sweep(
         bedrock.theta,
-        state.geothermal_flux,
+        state.geothermal_heat_flux,
         theta_ref,
         bedrock.dz,
         dt * SPY,
         cfg_thermal.k_bedrock,
-        cfg_thermal.rho_bedrock * cfg_thermal.c_bedrock,
+        cfg_thermal.bedrock_density * cfg_thermal.c_bedrock,
     )
     bedrock.pending = dict(
-        p=p, s=s, coupled=coupled, theta_ref=theta_ref, flux_ref=flux_ref,
-        dflux_dT=dflux_dT,
+        p=p,
+        s=s,
+        coupled=coupled,
+        theta_ref=theta_ref,
+        flux_ref=flux_ref,
+        conductance=conductance,
     )
 
     # Until the step is completed: the bedrock temperature if the ice base stays as it is
     state.T_bedrock = back_substitute(p, s, theta_ref) + T_pmp_ref
 
     state.basal_heat_flux = flux_ref
-    state.basal_heat_flux_dT = tf.where(coupled, dflux_dT, 0.0)
+    state.basal_heat_flux_conductance = tf.where(coupled, conductance, 0.0)
     state.basal_heat_flux_T_ref = T_top
 
 
@@ -164,7 +168,9 @@ def update(cfg: DictConfig, state: State) -> None:
         state.logger.info(f"Update BEDROCK_TEMPERATURE at time: {state.t.numpy()}")
 
     if not hasattr(state, "E"):
-        raise ValueError("bedrock_temperature needs state.E: add the 'enthalpy' module.")
+        raise ValueError(
+            "bedrock_temperature needs state.E: add the 'enthalpy' module."
+        )
 
     bedrock = state.bedrock_temperature
 
@@ -208,5 +214,5 @@ def compute_heat_content(cfg: DictConfig, state: State) -> tf.Tensor:
     cfg_thermal = cfg.processes.bedrock_temperature.thermal
     bedrock = state.bedrock_temperature
     return heat_content(
-        bedrock.theta, bedrock.dz, cfg_thermal.rho_bedrock * cfg_thermal.c_bedrock
+        bedrock.theta, bedrock.dz, cfg_thermal.bedrock_density * cfg_thermal.c_bedrock
     )

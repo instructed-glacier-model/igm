@@ -16,7 +16,7 @@ thermal:
     Type: float
     Description: "Thermal conductivity of the bedrock."
     Units: W m^{-1} K^{-1}
-  rho_bedrock:
+  bedrock_density:
     Type: float
     Description: "Density of the bedrock."
     Units: kg m^{-3}

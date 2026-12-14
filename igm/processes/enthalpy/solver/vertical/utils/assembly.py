@@ -18,7 +18,7 @@ def assemble_system(
     BCB: tf.Tensor,
     VB: tf.Tensor,
     VS: tf.Tensor,
-    robin: Optional[tf.Tensor] = None,
+    dVB_dE: Optional[tf.Tensor] = None,
 ) -> Tuple[tf.Tensor, tf.Tensor, tf.Tensor, tf.Tensor]:
     """
     TensorFlow function to assemble finite difference system for enthalpy equation.
@@ -36,9 +36,10 @@ def assemble_system(
         BCB: Bottom boundary condition flag (1=Neumann, 0=Dirichlet) (-).
         VB: Bottom boundary condition value (J kg^-1 or J kg^-1 m^-1).
         VS: Surface boundary condition value (J kg^-1).
-        robin: Optional coefficient of a Robin condition at the bottom (m^-1):
-            where BCB = 1, dE/dz = VB + robin * E at the base. It expresses a
-            basal heat flux that decreases linearly with the basal temperature
+        dVB_dE: Optional derivative of the bottom value with respect to the basal
+            enthalpy (m^-1), for a Robin condition: where BCB = 1,
+            dE/dz = VB + dVB_dE * E at the base. It expresses a basal heat flux
+            that decreases linearly with the basal temperature
             (bedrock_temperature module); None or 0 gives the Neumann condition.
 
     Returns:
@@ -59,8 +60,8 @@ def assemble_system(
 
     # Bottom boundary condition
     M_neumann = -tf.ones_like(BCB)
-    if robin is not None:
-        M_neumann = M_neumann - robin * dz[0]
+    if dVB_dE is not None:
+        M_neumann = M_neumann - dVB_dE * dz[0]
     M = tf.concat(
         [tf.where(BCB == 1, M_neumann, tf.ones_like(BCB))[None, :, :], M[1:]],
         axis=0,

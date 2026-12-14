@@ -20,7 +20,7 @@ the bedrock, so the solve is split in two. The forward sweep eliminates the
 levels from the bottom up, T_k = p_k + s_k T_{k+1}, and yields the heat flux
 leaving the top of the bedrock as an affine function of T_top:
 
-    G0 = flux_ref - dflux_dT * (T_top - T_ref).
+    G0 = flux_ref - conductance * (T_top - T_ref).
 
 This flux is the energy balance of the column (it includes the heat stored in
 the top half volume), so that the heat content of the bedrock changes by
@@ -45,7 +45,7 @@ def heat_content(T: tf.Tensor, dz: tf.Tensor, rho_c: float) -> tf.Tensor:
 
 def forward_sweep(
     T: tf.Tensor,
-    geothermal_flux: tf.Tensor,
+    geothermal_heat_flux: tf.Tensor,
     T_ref: tf.Tensor,
     dz: tf.Tensor,
     dt: tf.Tensor,
@@ -57,7 +57,7 @@ def forward_sweep(
 
     Args:
         T: Temperature at the start of the step, (N, ny, nx), bottom first.
-        geothermal_flux: Heat flux into the bottom of the column (W m^-2).
+        geothermal_heat_flux: Heat flux into the bottom of the column (W m^-2).
         T_ref: Top temperature about which the top flux is expressed.
         dz: Level spacings (m), (N-1, 1, 1).
         dt: Time step (s).
@@ -66,8 +66,9 @@ def forward_sweep(
 
     Returns:
         p (N-1, ny, nx) and s (N-1, 1, 1) such that T_k = p_k + s_k T_{k+1},
-        the heat flux leaving the top if T_top = T_ref (W m^-2), and its
-        sensitivity dflux_dT >= 0 (W m^-2 K^-1): G0 = flux_ref - dflux_dT * (T_top - T_ref).
+        the heat flux leaving the top if T_top = T_ref (W m^-2), and the
+        conductance (W m^-2 K^-1, >= 0) by which it decreases as T_top rises:
+        G0 = flux_ref - conductance * (T_top - T_ref).
     """
     C = tf.unstack(rho_c * control_volumes(dz) / dt, axis=0)
     g = tf.unstack(k / dz, axis=0)
@@ -75,7 +76,7 @@ def forward_sweep(
     n = len(T_old)
 
     d = C[0] + g[0]
-    p = [(C[0] * T_old[0] + geothermal_flux) / d]
+    p = [(C[0] * T_old[0] + geothermal_heat_flux) / d]
     s = [g[0] / d]
     for i in range(1, n - 1):
         d = C[i] + g[i] + g[i - 1] * (1.0 - s[i - 1])
@@ -84,12 +85,10 @@ def forward_sweep(
 
     # Conduction through the last interval, minus the heat stored in the top
     # half volume, with T_{N-2} = p + s T_top
-    flux_ref = (
-        g[-1] * (p[-1] - (1.0 - s[-1]) * T_ref) - C[-1] * (T_ref - T_old[-1])
-    )
-    dflux_dT = g[-1] * (1.0 - s[-1]) + C[-1]
+    flux_ref = g[-1] * (p[-1] - (1.0 - s[-1]) * T_ref) - C[-1] * (T_ref - T_old[-1])
+    conductance = g[-1] * (1.0 - s[-1]) + C[-1]
 
-    return tf.stack(p, axis=0), tf.stack(s, axis=0), flux_ref, dflux_dT
+    return tf.stack(p, axis=0), tf.stack(s, axis=0), flux_ref, conductance
 
 
 def back_substitute(p: tf.Tensor, s: tf.Tensor, T_top: tf.Tensor) -> tf.Tensor:

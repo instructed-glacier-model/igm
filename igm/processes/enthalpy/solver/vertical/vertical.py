@@ -155,15 +155,15 @@ def solve_vertical(
 
     # With the bedrock_temperature module (implicit coupling), the heat flux from the
     # bedrock decreases linearly with the temperature T_b at the ice base,
-    #   q = basal_heat_flux - dq_dT * (T_b - T_b_ref),
+    #   q = basal_heat_flux - conductance * (T_b - T_b_ref),
     # which makes the cold and dry basal condition a Robin condition.
-    dq_dT = getattr(state, "basal_heat_flux_dT", None)
-    robin = None
-    if dq_dT is not None:
-        dq_dT = tf.where(ocean, 0.0, dq_dT)
+    conductance = getattr(state, "basal_heat_flux_conductance", None)
+    dVB_dE = None
+    if conductance is not None:
+        conductance = tf.where(ocean, 0.0, conductance)
         E_b_ref = c_ice * (state.basal_heat_flux_T_ref - T_ref)
-        dEdz_dry = dEdz_dry - dq_dT * E_b_ref / k_ice
-        robin = tf.where(state.h_water_till <= 0.0, dq_dT / k_ice, 0.0)
+        dEdz_dry = dEdz_dry - conductance * E_b_ref / k_ice
+        dVB_dE = tf.where(state.h_water_till <= 0.0, conductance / k_ice, 0.0)
 
     BCB, VB, VS = compute_bc(state.E, E_pmp, E_s, state.h_water_till, dEdz_dry)
 
@@ -188,7 +188,7 @@ def solve_vertical(
         BCB,
         VB,
         VS,
-        robin,
+        dVB_dE,
     )
 
     # Solve system
@@ -206,9 +206,9 @@ def solve_vertical(
     state.E = tf.clip_by_value(state.E, E_min, E_max)
 
     # Heat flux from the bedrock at the new basal temperature
-    if dq_dT is not None:
+    if conductance is not None:
         T_b = tf.minimum(state.E[0], E_pmp[0]) / c_ice + T_ref
-        q_basal = q_basal - dq_dT * (T_b - state.basal_heat_flux_T_ref)
+        q_basal = q_basal - conductance * (T_b - state.basal_heat_flux_T_ref)
 
     # Compute basal melt rate
     state.basal_melt_rate = compute_basal_melt_rate(

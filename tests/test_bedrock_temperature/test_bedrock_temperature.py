@@ -39,8 +39,8 @@ def _grid(n=41, depth=1000.0, power=2.0):
 
 
 def _step(T, flux, T_top, dz, dt):
-    p, s, flux_ref, dflux_dT = forward_sweep(T, flux, T_top, dz, dt, K, RHO_C)
-    return back_substitute(p, s, T_top), flux_ref, dflux_dT
+    p, s, flux_ref, conductance = forward_sweep(T, flux, T_top, dz, dt, K, RHO_C)
+    return back_substitute(p, s, T_top), flux_ref, conductance
 
 
 def test_step_of_the_top_temperature_diffuses_as_erfc():
@@ -154,7 +154,7 @@ def _monolithic(cfg, state, T_bed, T_ice, T_s, flux, dt, steps):
 
     dzb = np.diff(state.bedrock_temperature.z.numpy().astype(np.float64))
     w = np.concatenate([[dzb[0] / 2], (dzb[:-1] + dzb[1:]) / 2, [dzb[-1] / 2]])
-    C = thermal_b.rho_bedrock * thermal_b.c_bedrock * w / dt
+    C = thermal_b.bedrock_density * thermal_b.c_bedrock * w / dt
     g = thermal_b.k_bedrock / dzb
     dzi = state.iceflow.discr_v.enthalpy.dzeta.numpy().ravel().astype(np.float64)
     dzi = dzi * float(state.thk[0, 0])
