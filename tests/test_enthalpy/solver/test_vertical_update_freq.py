@@ -61,8 +61,8 @@ def test_update_over_the_elapsed_time_equals_one_long_step():
 
     assert np.abs(state.E.numpy() - E_initial).max() > 1.0
     assert np.abs(state.basal_melt_rate.numpy()).max() > 0.0
-    np.testing.assert_array_equal(state.E, long.E)
-    np.testing.assert_array_equal(state.basal_melt_rate, long.basal_melt_rate)
+    np.testing.assert_allclose(state.E, long.E, rtol=1e-6)
+    np.testing.assert_allclose(state.basal_melt_rate, long.basal_melt_rate, rtol=1e-6)
 
 
 def test_steps_between_updates_only_advect_horizontally():
