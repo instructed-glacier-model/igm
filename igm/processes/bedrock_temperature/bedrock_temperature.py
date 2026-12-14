@@ -18,8 +18,9 @@ Each update
 
   1. completes the previous step, now that the enthalpy module has given the
      temperature at the ice base at the end of it;
-  2. eliminates the bedrock levels for the new step, and gives the enthalpy
-     module the basal heat flux as a linear function of the basal temperature,
+  2. solves the new step for any temperature at the top of the bedrock, and
+     gives the enthalpy module the basal heat flux as a linear function of the
+     basal temperature,
          flux = basal_heat_flux
               - basal_heat_flux_conductance * (T_base - basal_heat_flux_T_ref),
      which the enthalpy module applies as a Robin condition. Ice and bedrock
@@ -39,7 +40,7 @@ from igm.common import State
 from igm.processes.enthalpy.enthalpy import vertical_update_dt
 from igm.processes.iceflow.discretization.vertical.utils import compute_zeta
 
-from .column import back_substitute, forward_sweep, heat_content
+from .column import compute_end_temperature, heat_content, solve_column
 from .top import compute_top
 
 SPY = 31556926.0
@@ -51,7 +52,7 @@ class BedrockTemperature:
     z: tf.Tensor  # level elevations relative to the top of the bedrock (m), (N,)
     dz: tf.Tensor  # level spacings (m), (N-1, 1, 1)
     theta: tf.Tensor = None  # temperature minus T_pmp_ref (K), (N, ny, nx)
-    pending: dict = None  # step eliminated but not yet back-substituted
+    pending: dict = None  # step solved for any top temperature, not yet completed
     heat_flux_top: tf.Tensor = None  # top flux, last step or initial profile (W m^-2)
 
 
@@ -155,13 +156,16 @@ def _evaluate(
     cfg: DictConfig, state: State, T_ice: tf.Tensor
 ) -> Tuple[tf.Tensor, tf.Tensor]:
     """Temperature and top flux of the pending step, from the ice base temperature."""
-    pending = state.bedrock_temperature.pending
+    bedrock = state.bedrock_temperature
+    pending = bedrock.pending
     T_pmp_ref = cfg.processes.enthalpy.thermal.T_pmp_ref
 
     theta_ice = T_ice - T_pmp_ref
     theta_top = tf.where(pending["coupled"], theta_ice, pending["theta_ref"])
 
-    theta = back_substitute(pending["p"], pending["s"], theta_top)
+    theta = compute_end_temperature(
+        bedrock.theta, pending["dtheta0"], pending["theta1"], theta_top
+    )
     heat_flux_top = pending["flux_ref"] - pending["conductance"] * (
         theta_top - pending["theta_ref"]
     )
@@ -187,8 +191,8 @@ def _prepare(
 
     theta_ref = T_top - T_pmp_ref
 
-    # A tensor time step: a Python float would retrace the sweep at each new value
-    p, s, flux_ref, conductance = forward_sweep(
+    # A tensor time step: a Python float would retrace the solve at each new value
+    dtheta0, theta1, flux_ref, conductance = solve_column(
         bedrock.theta,
         state.geothermal_heat_flux,
         theta_ref,
@@ -198,8 +202,8 @@ def _prepare(
         cfg_thermal.bedrock_density * cfg_thermal.c_bedrock,
     )
     bedrock.pending = dict(
-        p=p,
-        s=s,
+        dtheta0=dtheta0,
+        theta1=theta1,
         coupled=coupled,
         theta_ref=theta_ref,
         flux_ref=flux_ref,
@@ -207,7 +211,8 @@ def _prepare(
     )
 
     # Until the step is completed: the bedrock temperature if the ice base stays as it is
-    state.T_bedrock = back_substitute(p, s, theta_ref) + T_pmp_ref
+    theta = compute_end_temperature(bedrock.theta, dtheta0, theta1, theta_ref)
+    state.T_bedrock = theta + T_pmp_ref
 
     state.basal_heat_flux = flux_ref
     state.basal_heat_flux_conductance = tf.where(coupled, conductance, 0.0)

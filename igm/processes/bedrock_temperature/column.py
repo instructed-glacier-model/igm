@@ -3,7 +3,7 @@
 # Copyright (C) 2021-2026 IGM authors
 # Published under the GNU GPL (Version 3), check at the LICENSE file
 
-"""Implicit heat conduction in a bedrock column, eliminated from the bottom up.
+"""Implicit heat conduction in a bedrock column.
 
 The column has levels k = 0 (bottom) to N-1 (top), spacings dz_k between the
 levels k and k+1, and a vertex-centred finite-volume discretisation with
@@ -15,27 +15,31 @@ with C_k = rho c w_k / dt (w_k the width of the control volume of level k) and
 g_k = k / dz_k. The geothermal flux enters the bottom volume, and the top
 level has a prescribed temperature T_top.
 
-The top temperature is not known when the ice above is solved together with
-the bedrock, so the solve is split in two. The forward sweep eliminates the
-levels from the bottom up, T_k = p_k + s_k T_{k+1}, and yields the heat flux
-leaving the top of the bedrock as an affine function of T_top:
+The step is solved for the temperature change dT = T - T^n, whose rounding
+errors scale with dT rather than with T. The top temperature is not known
+when the ice above is solved together with the bedrock, and dT is affine in it:
 
-    G0 = flux_ref - conductance * (T_top - T_ref).
+    dT = dT0 + (T_top - T_top^n) * T1,
 
-This flux is the energy balance of the column (it includes the heat stored in
-the top half volume), so that the heat content of the bedrock changes by
-exactly (geothermal flux - G0) * dt. The back-substitution then gives the
-temperature once T_top is known.
+where dT0 solves the step with the top kept at T_top^n, and T1 the step
+without heat sources and a unit change at the top (a single column, as all
+columns share the matrix). The heat flux leaving the top of the bedrock is the
+energy balance of the column, the geothermal flux G minus the heat stored,
 
-Both are compiled with XLA, which unrolls the per-level loops instead of
-running a few hundred eager operations, and keeps the energy balance as exact
-as in eager mode (a plain tf.function graph rewrites the arithmetic and loses
-a factor of about 5 in float32).
+    G0 = G - sum_k C_k dT_k = flux_ref - conductance * (T_top - T_ref),
+
+so that the heat content of the bedrock changes by exactly (G - G0) * dt.
+
+Both systems are solved with the Thomas solver of igm.utils.math, compiled
+here with XLA: its per-level loops would otherwise run as many small
+operations (about 20 times slower).
 """
 
 from typing import Tuple
 
 import tensorflow as tf
+
+from igm.utils.math.tridiagonal import solve_tridiagonal_thomas
 
 
 def control_volumes(dz: tf.Tensor) -> tf.Tensor:
@@ -49,7 +53,7 @@ def heat_content(T: tf.Tensor, dz: tf.Tensor, rho_c: float) -> tf.Tensor:
 
 
 @tf.function(jit_compile=True)
-def forward_sweep(
+def solve_column(
     T: tf.Tensor,
     geothermal_heat_flux: tf.Tensor,
     T_ref: tf.Tensor,
@@ -59,7 +63,7 @@ def forward_sweep(
     rho_c: float,
 ) -> Tuple[tf.Tensor, tf.Tensor, tf.Tensor, tf.Tensor]:
     """
-    Eliminate the bedrock levels from the bottom up over a time step.
+    Solve a time step of the bedrock columns for any top temperature.
 
     Args:
         T: Temperature at the start of the step, (N, ny, nx), bottom first.
@@ -71,38 +75,45 @@ def forward_sweep(
         rho_c: Volumetric heat capacity (J m^-3 K^-1).
 
     Returns:
-        p (N-1, ny, nx) and s (N-1, 1, 1) such that T_k = p_k + s_k T_{k+1},
-        the heat flux leaving the top if T_top = T_ref (W m^-2), and the
-        conductance (W m^-2 K^-1, >= 0) by which it decreases as T_top rises:
-        G0 = flux_ref - conductance * (T_top - T_ref).
+        dT0 (N, ny, nx) and T1 (N, 1, 1), the temperature change over the step
+        being dT0 + (T_top - T[-1]) * T1, the heat flux leaving the top if
+        T_top = T_ref (W m^-2), and the conductance (W m^-2 K^-1, >= 0) by
+        which it decreases as T_top rises: G0 = flux_ref - conductance * (T_top - T_ref).
     """
-    C = tf.unstack(rho_c * control_volumes(dz) / dt, axis=0)
-    g = tf.unstack(k / dz, axis=0)
-    T_old = tf.unstack(T, axis=0)
-    n = len(T_old)
+    C = rho_c * control_volumes(dz) / dt
+    g = k / dz
+    zero = tf.zeros_like(g[:1])
+    one = tf.ones_like(g[:1])
 
-    d = C[0] + g[0]
-    p = [(C[0] * T_old[0] + geothermal_heat_flux) / d]
-    s = [g[0] / d]
-    for i in range(1, n - 1):
-        d = C[i] + g[i] + g[i - 1] * (1.0 - s[i - 1])
-        p.append((C[i] * T_old[i] + g[i - 1] * p[i - 1]) / d)
-        s.append(g[i] / d)
+    # Conduction rows from the bottom, and the change of the top in the top row
+    L = tf.concat([-g[:-1], zero], axis=0)
+    M = tf.concat([zero, g], axis=0) + tf.concat([g, zero], axis=0) + C
+    M = tf.concat([M[:-1], one], axis=0)
+    U = -g
 
-    # Conduction through the last interval, minus the heat stored in the top
-    # half volume, with T_{N-2} = p + s T_top
-    flux_ref = g[-1] * (p[-1] - (1.0 - s[-1]) * T_ref) - C[-1] * (T_ref - T_old[-1])
-    conductance = g[-1] * (1.0 - s[-1]) + C[-1]
+    # Heat received by each level at the start of the step (W m^-2)
+    q = g * (T[1:] - T[:-1])
+    q_zero = tf.zeros_like(q[:1])
+    R0 = tf.concat([q, q_zero], axis=0) - tf.concat([q_zero, q], axis=0)
+    R0 = tf.concat([R0[:1] + geothermal_heat_flux, R0[1:-1], q_zero], axis=0)
+    R1 = tf.concat([tf.zeros_like(C[:-1]), one], axis=0)
 
-    return tf.stack(p, axis=0), tf.stack(s, axis=0), flux_ref, conductance
+    dT0 = solve_tridiagonal_thomas(L, M, U, R0)
+    T1 = solve_tridiagonal_thomas(L, M, U, R1)
+
+    # Geothermal flux minus the heat stored in the column
+    conductance = tf.reduce_sum(C * T1, axis=0)
+    flux_ref = (
+        geothermal_heat_flux
+        - tf.reduce_sum(C * dT0, axis=0)
+        - conductance * (T_ref - T[-1])
+    )
+
+    return dT0, T1, flux_ref, conductance
 
 
-@tf.function(jit_compile=True)
-def back_substitute(p: tf.Tensor, s: tf.Tensor, T_top: tf.Tensor) -> tf.Tensor:
-    """Temperature of the column (N, ny, nx) given that of its top level."""
-    p = tf.unstack(p, axis=0)
-    s = tf.unstack(s, axis=0)
-    T = [T_top]
-    for i in range(len(p) - 1, -1, -1):
-        T.append(p[i] + s[i] * T[-1])
-    return tf.stack(T[::-1], axis=0)
+def compute_end_temperature(
+    T: tf.Tensor, dT0: tf.Tensor, T1: tf.Tensor, T_top: tf.Tensor
+) -> tf.Tensor:
+    """Temperature at the end of the step (N, ny, nx), given the top temperature."""
+    return T + dT0 + (T_top - T[-1])[None] * T1

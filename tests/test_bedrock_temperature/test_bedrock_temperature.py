@@ -18,9 +18,9 @@ from igm.common import State
 from igm.common.runner.configuration.loader import load_yaml_recursive
 from igm.processes import bedrock_temperature, enthalpy
 from igm.processes.bedrock_temperature.column import (
-    back_substitute,
-    forward_sweep,
+    compute_end_temperature,
     heat_content,
+    solve_column,
 )
 from igm.processes.bedrock_temperature.top import compute_top_tf
 
@@ -40,8 +40,8 @@ def _grid(n=41, depth=1000.0, power=2.0):
 
 
 def _step(T, flux, T_top, dz, dt):
-    p, s, flux_ref, conductance = forward_sweep(T, flux, T_top, dz, dt, K, RHO_C)
-    return back_substitute(p, s, T_top), flux_ref, conductance
+    dT0, T1, flux_ref, conductance = solve_column(T, flux, T_top, dz, dt, K, RHO_C)
+    return compute_end_temperature(T, dT0, T1, T_top), flux_ref, conductance
 
 
 def test_step_of_the_top_temperature_diffuses_as_erfc():
@@ -75,7 +75,7 @@ def test_heat_content_changes_by_the_net_flux():
         T, flux_top, _ = _step(T, flux, T_top, dz, dt)
         received += (0.065 - flux_top.numpy().item()) * dt
     stored = heat_content(T, dz, RHO_C).numpy().item()
-    np.testing.assert_allclose(stored, received, rtol=1e-4)
+    np.testing.assert_allclose(stored, received, rtol=1e-5)
 
 
 # --- Bedrock coupled to the enthalpy module ---
@@ -366,7 +366,7 @@ def test_ice_free_columns_keep_the_geothermal_flux():
 def test_time_step_changes_do_not_retrace():
     cfg, state = setup(dt=1.0)
     step(cfg, state)
-    compiled = [forward_sweep, back_substitute, compute_top_tf]
+    compiled = [solve_column, compute_top_tf]
     traces = [fn.experimental_get_tracing_count() for fn in compiled]
     for dt in [2.0, 0.5, 3.0]:
         state.dt.assign(dt)

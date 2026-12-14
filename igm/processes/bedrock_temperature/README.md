@@ -50,9 +50,10 @@ below the bedrock top.
 - Start: `T_bedrock` if given as input, otherwise the steady linear profile
   through the top temperature at the first update.
 
-Coupling with the ice is implicit. The bedrock levels are first eliminated
-from the bottom up, which gives the flux at the top as a linear function of the
-ice basal temperature:
+Coupling with the ice is implicit. The change of the bedrock temperature over
+a step is affine in the top temperature, so the bedrock is first solved for
+two top temperatures, which gives the flux at the top as a linear function of
+the ice basal temperature:
 
     flux = basal_heat_flux
          - basal_heat_flux_conductance * (T_base - basal_heat_flux_T_ref)
@@ -75,8 +76,8 @@ The module reuses the enthalpy module for the schedule of the vertical update
 the sea floor) and the temperature of the ice base (`compute_T_tf`); the
 grounded mask of the enthalpy module (`compute_grounded_mask`), so both agree
 on the columns in contact with the ocean; and the stretched vertical grid of
-iceflow (`compute_zeta`). The column solve is its own: the elimination stops
-one level below the top, so that the top flux is an affine function of the ice
-base temperature, which the tridiagonal solver of the enthalpy module does not
-expose. The top temperatures are compiled with tf.function, the column solve
+iceflow (`compute_zeta`). The columns are solved with the Thomas solver shared
+with the enthalpy module (`solve_tridiagonal_thomas` in `igm.utils.math`);
+the solve for the second top temperature is a single column, as all columns
+share the matrix. The top temperatures are compiled with tf.function, the column solve
 with XLA.
