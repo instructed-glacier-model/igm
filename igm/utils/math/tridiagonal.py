@@ -88,6 +88,56 @@ def solve_tridiagonal_pcr(
     return tf.math.divide_no_nan(rhs, diagonal)
 
 
+@tf.function
+def solve_tridiagonal_thomas(
+    L: tf.Tensor,
+    M: tf.Tensor,
+    U: tf.Tensor,
+    R: tf.Tensor,
+) -> tf.Tensor:
+    """
+    TensorFlow function to solve tridiagonal systems using Thomas Algorithm (TDMA).
+
+    Performs forward elimination and backward substitution along the first
+    axis, for all the columns at once. The diagonals broadcast against the
+    right-hand side (e.g. (nz, 1, 1) for a matrix shared by all columns).
+
+    Args:
+        L: Lower diagonal coefficients (nz-1, ny, nx).
+        M: Main diagonal coefficients (nz, ny, nx).
+        U: Upper diagonal coefficients (nz-1, ny, nx).
+        R: Right-hand side vector (nz, ny, nx).
+
+    Returns:
+        Solution vector (nz, ny, nx).
+    """
+    nz = tf.shape(M)[0]
+
+    w = tf.TensorArray(dtype=M.dtype, size=nz - 1)
+    g = tf.TensorArray(dtype=M.dtype, size=nz)
+    p = tf.TensorArray(dtype=M.dtype, size=nz)
+
+    # Forward sweep
+    w = w.write(0, U[0] / M[0])
+    g = g.write(0, R[0] / M[0])
+
+    for i in tf.range(1, nz - 1):
+        w = w.write(i, U[i] / (M[i] - L[i - 1] * w.read(i - 1)))
+
+    for i in tf.range(1, nz):
+        g = g.write(
+            i, (R[i] - L[i - 1] * g.read(i - 1)) / (M[i] - L[i - 1] * w.read(i - 1))
+        )
+
+    # Backward substitution
+    p = p.write(nz - 1, g.read(nz - 1))
+
+    for i in tf.range(nz - 2, -1, -1):
+        p = p.write(i, g.read(i) - w.read(i) * p.read(i + 1))
+
+    return p.stack()
+
+
 def _shift_gather(x: tf.Tensor, shift: int) -> Tuple[tf.Tensor, tf.Tensor]:
     """Shift along the chain axis and return the valid-position mask."""
     size = x.shape[-1]

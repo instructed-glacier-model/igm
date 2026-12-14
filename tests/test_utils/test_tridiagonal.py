@@ -2,7 +2,11 @@ import numpy as np
 import pytest
 import tensorflow as tf
 
-from igm.utils.math.tridiagonal import solve_block_tridiagonal, solve_tridiagonal_pcr
+from igm.utils.math.tridiagonal import (
+    solve_block_tridiagonal,
+    solve_tridiagonal_pcr,
+    solve_tridiagonal_thomas,
+)
 
 
 def _dense_from_blocks(lower, diag, upper):
@@ -125,3 +129,52 @@ def test_solve_block_tridiagonal_handles_fully_degenerate_node():
         rtol=1e-6,
         atol=1e-6,
     )
+
+
+def test_solve_tridiagonal_thomas_identity() -> None:
+    """Test solver with identity system (M=1, L=U=0)."""
+    nz, ny, nx = 5, 2, 2
+    L = tf.zeros((nz - 1, ny, nx))
+    M = tf.ones((nz, ny, nx))
+    U = tf.zeros((nz - 1, ny, nx))
+    R = tf.constant([1.0, 2.0, 3.0, 4.0, 5.0])
+    R = tf.reshape(R, (nz, 1, 1)) * tf.ones((1, ny, nx))
+
+    solution = solve_tridiagonal_thomas(L, M, U, R)
+
+    np.testing.assert_allclose(solution.numpy(), R.numpy(), rtol=1e-5)
+
+
+def test_solve_tridiagonal_thomas_simple() -> None:
+    """Test solver with simple tridiagonal system."""
+    # System: [2, -1, 0; -1, 2, -1; 0, -1, 2] * x = [0, 1, 0]
+    # Solution: x = [0.5, 1, 0.5]
+    L = tf.constant([[-1.0], [-1.0]])[:, :, None]
+    M = tf.constant([[2.0], [2.0], [2.0]])[:, :, None]
+    U = tf.constant([[-1.0], [-1.0]])[:, :, None]
+    R = tf.constant([[0.0], [1.0], [0.0]])[:, :, None]
+
+    solution = solve_tridiagonal_thomas(L, M, U, R)
+
+    expected = np.array([[[0.5]], [[1.0]], [[0.5]]])
+    np.testing.assert_allclose(solution.numpy(), expected, rtol=1e-5)
+
+
+@pytest.mark.parametrize("n", [2, 3, 8, 13])
+def test_solve_tridiagonal_thomas_with_shared_diagonals(n) -> None:
+    """Diagonals (n, 1, 1) shared by all columns, against a dense solve per column."""
+    rng = np.random.default_rng(2000 + n)
+    lower = rng.normal(size=n - 1)
+    upper = rng.normal(size=n - 1)
+    diagonal = rng.normal(size=n) + 4.0
+    rhs = rng.normal(size=(n, 2, 3))
+
+    dense = np.diag(diagonal) + np.diag(lower, -1) + np.diag(upper, 1)
+    expected = np.linalg.solve(dense, rhs.reshape(n, -1)).reshape(rhs.shape)
+    actual = solve_tridiagonal_thomas(
+        tf.constant(lower[:, None, None], tf.float64),
+        tf.constant(diagonal[:, None, None], tf.float64),
+        tf.constant(upper[:, None, None], tf.float64),
+        tf.constant(rhs, tf.float64),
+    )
+    np.testing.assert_allclose(actual.numpy(), expected, rtol=1e-10, atol=1e-10)

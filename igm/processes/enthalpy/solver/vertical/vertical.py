@@ -7,6 +7,7 @@ import tensorflow as tf
 from omegaconf import DictConfig
 
 from igm.common import State
+from igm.utils.math.tridiagonal import solve_tridiagonal_thomas
 
 from ...dissipation import compute_dissipation
 from ...shelf import compute_shelf
@@ -18,7 +19,6 @@ from .utils.assembly import assemble_system
 from .utils.bc import compute_bc
 from .utils.diffusivity import compute_diffusivity
 from .utils.melt import compute_basal_melt_rate
-from .utils.solver import solve_tridiagonal_system
 
 
 def update_vertical(
@@ -192,7 +192,7 @@ def solve_vertical(
     )
 
     # Solve system
-    state.E = solve_tridiagonal_system(L, M, U, R)
+    state.E = solve_tridiagonal_thomas(L, M, U, R)
 
     # Clamp basal enthalpy to E_pmp at dry-bed points to avoid spurious melt spikes
     E_base = tf.where(

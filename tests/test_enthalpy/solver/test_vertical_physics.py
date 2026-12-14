@@ -10,7 +10,7 @@ import pytest
 import tensorflow as tf
 
 from igm.processes.enthalpy.solver.vertical.utils.assembly import assemble_system
-from igm.processes.enthalpy.solver.vertical.utils.solver import solve_tridiagonal_system
+from igm.utils.math.tridiagonal import solve_tridiagonal_thomas
 
 SECONDS_PER_YEAR = 31556926.0
 HEAT_CAPACITY = 2009.0
@@ -49,7 +49,7 @@ def _column(z, enthalpy, diffusivity=None, basal_gradient=0.0, basal_value=None)
 
 
 def _step(column):
-    return solve_tridiagonal_system(*assemble_system(**column)).numpy()[:, 0, 0]
+    return solve_tridiagonal_thomas(*assemble_system(**column)).numpy()[:, 0, 0]
 
 
 def _steady_solution(column):
@@ -153,7 +153,7 @@ def test_small_grids_and_batched_columns(nz):
         column[key] = tf.tile(column[key], [1, 2, 3])
     for key in ("BCB", "VB", "VS"):
         column[key] = tf.tile(column[key], [2, 3])
-    result = solve_tridiagonal_system(*assemble_system(**column)).numpy()
+    result = solve_tridiagonal_thomas(*assemble_system(**column)).numpy()
     assert result.shape == (nz, 2, 3)
     np.testing.assert_allclose(
         result / HEAT_CAPACITY, column["E"].numpy() / HEAT_CAPACITY, atol=4e-4, rtol=0
