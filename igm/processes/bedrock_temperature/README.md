@@ -10,19 +10,21 @@ parameters follow PISM's bedrock thermal unit, adapted to IGM's enthalpy
 module, with an implicit coupling, an energy-balance flux and a non-uniform
 grid.
 
-Status: experimental. Tested on columns of ice at rest (`tests/test_bedrock_temperature`).
+Status: experimental. Tested on columns of ice at rest
+(`tests/test_bedrock_temperature`).
 
 ## Usage
 
 List `bedrock_temperature` immediately before `enthalpy` in the processes:
 both advance over the same time step, so no module that changes the time
-(`time`) or the geometry (`thk`) may run between them. The input
-`basal_heat_flux` is taken as the geothermal flux at the bottom of the layer.
+(`time`) or the geometry (`thk`) may run between them. The geothermal flux at
+the bottom of the layer is the input `geothermal_heat_flux`, else the input
+`basal_heat_flux`.
 
 | Parameter | Default | Meaning |
 |---|---|---|
 | `numerics.Nz` | 21 | Number of levels, at least 3; a size different from the iceflow and enthalpy grids keeps its own vertical dimension (`z21`) in the output files |
-| `numerics.depth` | 1000 m | Thickness of the layer; should exceed sqrt(kappa t), about 500 m for 10 kyr |
+| `numerics.depth` | 1000 m | Thickness of the layer; should exceed sqrt(kappa t), about 500 m for 10 kyr and 1.7 km for 100 kyr |
 | `numerics.vert_spacing` | 4.0 | At least 1.0; 1.0 is uniform, larger is finer near the top (the stretching of the enthalpy grid) |
 | `thermal.k_bedrock` | 3.0 W m-1 K-1 | Conductivity |
 | `thermal.bedrock_density` | 3300 kg m-3 | Density |
@@ -33,10 +35,11 @@ Outputs: `T_bedrock` (K, bottom level first) and `bedrock_heat_flux` (W m-2),
 which can also be read and saved under their PISM names, `litho_temp` and
 `heat_flux_from_bedrock`.
 For a restart, save `T_bedrock` and `geothermal_heat_flux` and keep the same
-`numerics`: `T_bedrock` without `geothermal_heat_flux`, or with another number of
-levels, is refused, as a saved `basal_heat_flux` is the flux at the top of the
-bedrock, not the geothermal flux. Also save `bedrock_heat_flux` for an exact
-restart; without it, the top flux is first that of the `T_bedrock` profile.
+`numerics`: `T_bedrock` without `geothermal_heat_flux`, or with another number
+of levels, is refused, as a saved `basal_heat_flux` is the flux at the top of
+the bedrock, not the geothermal flux. Also save `bedrock_heat_flux` for an
+exact restart; without it, the top flux is first that of the `T_bedrock`
+profile.
 
 ## Method
 
@@ -74,10 +77,10 @@ condition in `solver/vertical/utils/assembly.py`; it behaves as before when
 The module reuses the enthalpy module for the schedule of the vertical update
 (`vertical_update_dt`), the pressure-melting point (`compute_pmp_tf`, also for
 the sea floor) and the temperature of the ice base (`compute_T_tf`); the
-grounded mask of the enthalpy module (`compute_grounded_mask`), so both agree
-on the columns in contact with the ocean; and the stretched vertical grid of
-iceflow (`compute_zeta`). The columns are solved with the Thomas solver shared
-with the enthalpy module (`solve_tridiagonal_thomas` in `igm.utils.math`);
-the solve for the second top temperature is a single column, as all columns
-share the matrix. The top temperatures are compiled with tf.function, the column solve
-with XLA.
+grounded mask of the thickness module (`compute_grounded_mask`), as the
+enthalpy module, so both agree on the columns in contact with the ocean; and
+the stretched vertical grid of iceflow (`compute_zeta`). The columns are solved
+with the Thomas solver shared with the enthalpy module
+(`solve_tridiagonal_thomas` in `igm.utils.math`); the solve for the second top
+temperature is a single column, as all columns share the matrix. The top
+temperatures are compiled with tf.function, the column solve with XLA.

@@ -78,7 +78,8 @@ def solve_column(
         dT0 (N, ny, nx) and T1 (N, 1, 1), the temperature change over the step
         being dT0 + (T_top - T[-1]) * T1, the heat flux leaving the top if
         T_top = T_ref (W m^-2), and the conductance (W m^-2 K^-1, >= 0) by
-        which it decreases as T_top rises: G0 = flux_ref - conductance * (T_top - T_ref).
+        which it decreases as T_top rises:
+        G0 = flux_ref - conductance * (T_top - T_ref).
     """
     C = rho_c * control_volumes(dz) / dt
     g = k / dz

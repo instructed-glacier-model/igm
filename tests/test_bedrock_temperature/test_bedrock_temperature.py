@@ -17,12 +17,12 @@ import igm
 from igm.common import State
 from igm.common.runner.configuration.loader import load_yaml_recursive
 from igm.processes import bedrock_temperature, enthalpy
-from igm.processes.bedrock_temperature.column import (
+from igm.processes.bedrock_temperature.solver.utils import (
     compute_end_temperature,
     heat_content,
     solve_column,
 )
-from igm.processes.bedrock_temperature.top import compute_top_tf
+from igm.processes.bedrock_temperature.top.utils import compute_top_tf
 
 pytestmark = [pytest.mark.fast, pytest.mark.unit]
 
@@ -45,7 +45,8 @@ def _step(T, flux, T_top, dz, dt):
 
 
 def test_step_of_the_top_temperature_diffuses_as_erfc():
-    # Semi-infinite solid at 0, top set to dT at t = 0: T = dT erfc(d / (2 sqrt(kappa t)))
+    # Semi-infinite solid at 0, top set to dT at t = 0:
+    # T = dT erfc(d / (2 sqrt(kappa t)))
     n, depth = 201, 2000.0
     z, dz = _grid(n=n, depth=depth, power=2.0)
     dT, dt, steps = 5.0, 2.0 * SPY, 500  # 1000 years: diffusion length ~ 170 m
