@@ -5,7 +5,7 @@ force_max_velbar:
 physics:
   energy_components:
     Type: list
-    Description: "List of energy components to compute; the available components are: gravity, viscosity, sliding."
+    Description: "List of energy components to compute: viscosity, gravity, sliding, and floating (water pressure at calving fronts, for marine and lake termini)."
     Units: dimless
   sliding:
     law:
@@ -18,7 +18,7 @@ physics:
       Units: dimless
     use_subgrid_gl:
       Type: boolean
-      Description: "Sub-grid friction near the grounding line, with use_mask_gr: true. false: the friction is zeroed at floating nodes (nodal mask). true: the nodal mask is replaced by the grounded fraction of the area around each node (the four quarter cells touching it), computed from the bilinear flotation function with state.topg (grounding-line parameterization of CISM, Leguy et al., 2021, The Cryosphere 15, 3229-3253). This weight multiplies the input the mask acts on (tau_ref; effective_pressure for mohr_coulomb, which then needs tauc_min: 0) when the ice-flow inputs are read from the state, and the energy applies no mask; with weights of 0 or 1 it reproduces the nodal mask. The weight varies continuously as the grounding line moves, and the friction is located to within half a cell. The inputs keep their names and number, so topg need not be a network input. field_inversion controls are not weighted. The frictional heating uses the same weight."
+      Description: "With use_mask_gr: true, weight the friction at each node by the grounded fraction of the area around it (grounding-line parameterization of CISM, Leguy et al., 2021), instead of zeroing it at floating nodes."
       Units: dimless
     tau_ref:
       Type: float
@@ -164,7 +164,7 @@ mapping:
   Units: dimless
 bcs:
   Type: list
-  Description: "List of the applied boundary conditions; the available bcs are: frozen_bed, periodic_ns, periodic_we, no_slip, periodic_ns_global, periodic_we_global, no_slip_global."
+  Description: "List of the applied boundary conditions: frozen_bed (no sliding), periodic_ns, periodic_we, their variants periodic_ns_global and periodic_we_global (for training on patches), no_inflow (no inflow across the borders of the domain) and dirichlet (the velocities of bc.dirichlet on the borders)."
   Units: dimless
 bc:
   dirichlet:
@@ -270,6 +270,11 @@ retrain_threshold:
   Type: float
   Description: "Threshold (expressed as a z-score) above which the ice flow is re-solved."
   Units: dimless
+newton:
+  damping:
+    Type: float
+    Description: "Multiple of the identity added to the dense Hessian of the newton optimizer, which solves it directly (small problems only)."
+    Units: dimless
 adam:
   lr:
     Type: float or [[t, lr], ...]
@@ -798,10 +803,11 @@ normalization:
     Description: "Type of method used for the normalization of the inputs: adaptive, fixed."
     Units: dimless
   fixed:
+    Description: "Offsets and variances of the inputs for method fixed, at the scales of glaciers and ice caps."
     inputs_offsets:
       thk:
         Type: float
-        Description: "Fixed offset for the input thk."
+        Description: "Fixed offset for the input thk; 0 keeps the zero padding of the network meaning no ice."
         Units: m
       usurf:
         Type: float
@@ -811,6 +817,10 @@ normalization:
         Type: float
         Description: "Fixed offset for the input arrhenius."
         Units: MPa^{-n} y^{-1}
+      tau_ref:
+        Type: float
+        Description: "Fixed offset for the input tau_ref, for u_ref = 100 m/yr."
+        Units: MPa
       slidingco:
         Type: float
         Description: "Fixed offset for the input slidingco."
@@ -818,6 +828,10 @@ normalization:
       dX:
         Type: float
         Description: "Fixed offset for the input dX."
+        Units: m
+      water_level:
+        Type: float
+        Description: "Fixed offset for the input water_level."
         Units: m
       X:
         Type: float
@@ -834,35 +848,43 @@ normalization:
     inputs_variances:
       thk:
         Type: float
-        Description: "Fixed variance for the input thk."
-        Units: m
+        Description: "Fixed variance for the input thk (a standard deviation of 200 m)."
+        Units: m^2
       usurf:
         Type: float
-        Description: "Fixed variance for the input usurf."
-        Units: m
+        Description: "Fixed variance for the input usurf (a standard deviation of 1000 m)."
+        Units: m^2
       arrhenius:
         Type: float
-        Description: "Fixed variance for the input arrhenius."
-        Units: MPa^{-n} y^{-1}
+        Description: "Fixed variance for the input arrhenius (a standard deviation of 40 MPa^-3 yr^-1)."
+        Units: MPa^{-2n} y^{-2}
+      tau_ref:
+        Type: float
+        Description: "Fixed variance for the input tau_ref (a standard deviation of 0.063 MPa)."
+        Units: MPa^2
       slidingco:
         Type: float
-        Description: "Fixed variance for the input slidingco."
-        Units: MPa y^{m} m^{-m}
+        Description: "Fixed variance for the input slidingco (a standard deviation of 0.03)."
+        Units: MPa^2 y^{2m} m^{-2m}
       dX:
         Type: float
-        Description: "Fixed variance for the input dX."
-        Units: m
+        Description: "Fixed variance for the input dX (a standard deviation of 100 m)."
+        Units: m^2
+      water_level:
+        Type: float
+        Description: "Fixed variance for the input water_level (a standard deviation of 500 m)."
+        Units: m^2
       X:
         Type: float
-        Description: "Fixed variance for the input X."
-        Units: m
+        Description: "Fixed variance for the input X (a standard deviation of 50 km)."
+        Units: m^2
       Y:
         Type: float
-        Description: "Fixed variance for the input Y."
-        Units: m
+        Description: "Fixed variance for the input Y (a standard deviation of 50 km)."
+        Units: m^2
       effective_pressure:
         Type: float
-        Description: "Fixed variance for the input effective_pressure."
+        Description: "Fixed variance for the input effective_pressure (a standard deviation of 2 MPa)."
         Units: MPa^2
 network:
   debug_mode:
@@ -893,13 +915,102 @@ network:
     Type: float
     Description: "Scale of the outputs of the network."
     Units: dimless
+  seed:
+    Type: integer
+    Description: "Seed of the initial weights of a network trained from scratch, for reproducible runs; null draws new weights at each run."
+    Units: dimless
+  fp16_inference:
+    Type: boolean
+    Description: "Evaluate a pretrained network in float16: faster and lighter on memory, with almost no change in accuracy. Never combine with retraining."
+    Units: dimless
   architecture:
     Type: string
     Description: "Type of network."
     Units: dimless
   params:
     Type: dict
-    Description: "Architecture hyperparameters for the from-scratch path (pretrained: false). Keys depend on `architecture`; an empty dict uses the architecture's built-in defaults."
+    Description: "Architecture hyperparameters for the from-scratch path (pretrained: false). Keys depend on `architecture`; an empty dict uses the architecture's built-in defaults. The defaults are the DahuNet hyperparameters tuned with Optuna."
+    Units: dimless
+adaptive_time:
+  Description: "Experimental: when to retrain the network, besides retrain_freq."
+  method:
+    Type: string
+    Description: "none: retrain every retrain_freq time steps; shift_distribution: also retrain as soon as the inputs drift by more than retrain_threshold (a z-score); credit: retrain once the accumulated change of the inputs exceeds credit.kappa."
+    Units: dimless
+  enabled_observation:
+    Type: boolean
+    Description: "Record the credit diagnostics in credit.record_path, also when method is not credit."
+    Units: dimless
+  credit:
+    kappa:
+      Type: float
+      Description: "Accumulated change of the inputs (mean absolute change per step, in standard deviations) that triggers a retraining."
+      Units: dimless
+    retrain_freq_max:
+      Type: integer
+      Description: "Largest number of time steps between two retrainings."
+      Units: dimless
+    record_path:
+      Type: string
+      Description: "JSON-lines log of the credit at each time step."
+      Units: dimless
+adaptive_patching:
+  Description: "Experimental: train the network on the windows of the domain whose inputs change most."
+  enabled:
+    Type: boolean
+    Description: "Train on selected windows instead of the patches of data_preparation."
+    Units: dimless
+  windows:
+    Type: string
+    Description: "Candidate windows: regular_grid (non-overlapping tiles) or peak_augmented (tiles plus windows centred on the largest changes)."
+    Units: dimless
+  n_extra_peaks:
+    Type: integer
+    Description: "Number of windows added at the peaks by peak_augmented; -1 adds as many as there are tiles."
+    Units: dimless
+  patch_size:
+    Type: integer
+    Description: "Side of a window."
+    Units: grid cells
+  batch_cells_max:
+    Type: integer
+    Description: "Number of cells of a training batch (windows times cells per window), a GPU memory budget."
+    Units: dimless
+  selection:
+    Type: string
+    Description: "all: every eligible window in turn; scored: windows drawn with a probability that grows with the change of their inputs."
+    Units: dimless
+  min_thk_in_window:
+    Type: float
+    Description: "A window is eligible if its largest ice thickness reaches this value."
+    Units: m
+  score_alpha:
+    Type: float
+    Description: "Exponent of the score in the drawing probability; 0 draws uniformly."
+    Units: dimless
+  temporal_downsample:
+    Type: integer
+    Description: "Downsampling factor of the input snapshot kept to score the windows."
+    Units: dimless
+  shuffle_training_windows:
+    Type: boolean
+    Description: "Shuffle the selected windows before batching."
+    Units: dimless
+  record_training_windows:
+    Type: boolean
+    Description: "Record the selected windows in record_path."
+    Units: dimless
+  record_path:
+    Type: string
+    Description: "JSON-lines log of the selected windows; null writes training_windows.jsonl."
+    Units: dimless
+  rng_seed:
+    Type: integer
+    Description: "Seed of the window drawing; null draws differently at each call."
+    Units: dimless
+  rescore_freq:
+    Type: integer
+    Description: "Number of time steps between two scorings of the windows."
     Units: dimless
 data_preparation:
   framesizemax:

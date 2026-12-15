@@ -7,29 +7,28 @@ iceflow:
       use_mask_gr: false
       use_subgrid_gl: false
       tau_ref: 0.2153697218796329
-      regularization: 1.0e-10  # was sliding.<law>.regu
-      exponent: 3.0            # was sliding.<law>.exponent
-      u_ref: 100.0             # m/yr
-      N_ref: 1.0               # budd only
-      mu: 0.4                  # regu_coulomb only
-      q_exponent: 1.0          # budd only (1.0=linear, 0.5=Tsai sublinear)
-      # mohr_coulomb-specific keys (ignored by other laws):
-      phi: 30.0      # uniform friction angle (deg); used unless both bed_min and bed_max are finite
-      phi_min: 15.0  # friction angle at bed = bed_min
-      phi_max: 45.0  # friction angle at bed = bed_max
-      bed_min: .nan  # NaN disables bed-elevation interpolation -> uniform phi
+      regularization: 1.0e-10
+      exponent: 3.0
+      u_ref: 100.0
+      N_ref: 1.0
+      mu: 0.4
+      q_exponent: 1.0
+      phi: 30.0
+      phi_min: 15.0
+      phi_max: 45.0
+      bed_min: .nan
       bed_max: .nan
-      tauc_min: 1.0e-1     # MPa, floor on tau_c
-      tauc_max: 1.0e+4     # MPa, ceiling on tau_c
-      tauc_ice_free: 1.0   # MPa, HARD assignment in ice-free cells
+      tauc_min: 1.0e-1
+      tauc_max: 1.0e+4
+      tauc_ice_free: 1.0
     gravity_cst: 9.81
     ice_density: 910.0
     water_density: 1000.0
     viscosity:
-      arrhenius: 78.0          # was init_arrhenius
+      arrhenius: 78.0
       enhancement_factor: 1.0
-      exponent: 3.0            # was exp_glen
-      regularization: 1.0e-05  # was regu_glen
+      exponent: 3.0
+      regularization: 1.0e-05
     thr_ice_thk: 0.1
     max_sr: 1.0e+20
     force_negative_gravitational_energy: false
@@ -72,7 +71,7 @@ iceflow:
     display: true
   nbit_warmup: -1
   retrain_freq: 5
-  retrain_threshold: 1.0e+10 # for now it corresponds to a z-score (1.0e+10 is default as its quite high and will default to the retrain_freq most likely)
+  retrain_threshold: 1.0e+10
   newton:
     damping: 1e-6
   adam:
@@ -218,28 +217,28 @@ iceflow:
   inputs: [thk, usurf, arrhenius, tau_ref, dX]
   normalization:
     method: fixed
-    fixed:                     # glacier / ice-cap scales; offsets 0 keep the CNN's zero padding meaning "no ice"
+    fixed:
       inputs_offsets:
         thk: 0.0
         usurf: 1500.0
         arrhenius: 78.0
-        tau_ref: 0.15          # MPa at u_ref = 100
+        tau_ref: 0.15
         slidingco: 0.05
         dX: 100.0
         water_level: 0.0
         effective_pressure: 0.0
         X: 0.0
         Y: 0.0
-      inputs_variances:        # (std)^2
-        thk: 4.0e4             # 200 m
-        usurf: 1.0e6           # 1000 m
-        arrhenius: 1600.0      # 40
-        tau_ref: 4.0e-3        # 0.063 MPa
-        slidingco: 1.0e-3      # 0.03
-        dX: 1.0e4              # 100 m
-        water_level: 2.5e5     # 500 m
-        effective_pressure: 4.0  # 2 MPa
-        X: 2.5e9               # 50 km
+      inputs_variances:
+        thk: 4.0e4
+        usurf: 1.0e6
+        arrhenius: 1600.0
+        tau_ref: 4.0e-3
+        slidingco: 1.0e-3
+        dX: 1.0e4
+        water_level: 2.5e5
+        effective_pressure: 4.0
+        X: 2.5e9
         Y: 2.5e9
   network:
     debug_mode: false
@@ -249,17 +248,9 @@ iceflow:
     save_model: false
     print_summary: false
     output_scale: 1.0
-    seed: null                # int => deterministic weight init (set_random_seed
-                              # before the from-scratch net is built); null => fresh
-                              # randomness each run. Makes DA results reproducible.
-    # Switching to float16 precision when using the pretrained network can greatly
-    # improve performance with almost no change in accuracy.. but never use this
-    # in conjunction with retraining.
+    seed: null
     fp16_inference: false
     architecture: dahunet
-    # Architecture hyperparameters for the from-scratch path (pretrained: false).
-    # Keys depend on `architecture`; an empty dict uses the architecture's
-    # built-in defaults. These are the Optuna-tuned dahunet defaults.
     params:
       backend: cnn
       features: [dsdx, dsdy, grad_s, u_sia, u_weertman]
@@ -268,36 +259,27 @@ iceflow:
       conv_ker_size: 3
       residual: true
   adaptive_time:
-    # Temporal lever (B) — decides WHEN to retrain. Mirror of adaptive_patching (C).
-    # Additive: never moves top-level retrain_freq / retrain_threshold, only dispatches.
-    method: none                     # none (fix retrain_freq) | shift_distribution (Hotelling-T2 vs
-                                     # retrain_threshold, early trigger; retrain_freq kept as safety
-                                     # net = legacy combined behaviour) | credit
-    enabled_observation: false       # diagnostic credit_log.jsonl, also when method != credit
-    credit:                          # only used when method=credit (or enabled_observation=true)
-      kappa: 1.0e-3                  # credit threshold in z-units (dimensionless)
-      retrain_freq_max: 100          # safety ceiling (steps without trigger)
-      record_path: credit_log.jsonl  # JSONL log of credit / Δ per step
+    method: none
+    enabled_observation: false
+    credit:
+      kappa: 1.0e-3
+      retrain_freq_max: 100
+      record_path: credit_log.jsonl
   adaptive_patching:
     enabled: false
-    # Step 1 — window generation
-    windows: peak_augmented        # regular_grid | peak_augmented (default)
-    n_extra_peaks: -1              # peak_augmented only; -1 = auto (match grid count)
-    patch_size: 64                 # tile side (must be > 0), decoupled from framesizemax
-    batch_cells_max: 2250000       # GPU budget: cells (patches × ly·lx) per training batch;
-                                   # bs = floor(batch_cells_max / (ly·lx)), computed once.
-                                   # Default = 1500² (validated on the exp1 campaign).
-    # Step 2 — scoring + thk eligibility filter
-    selection: scored              # all (uniform over eligibles) | scored
-    min_thk_in_window: 0.0         # (m) max(thk) below this → ineligible.
-    score_alpha: 1.0               # p[i] ∝ (score[i] + eps)^score_alpha. α=0 → uniform;
-    temporal_downsample: 1         # downsampling factor for the cached input snapshot.
-    # Step 3 — training_windows
-    shuffle_training_windows: true # shuffle the N_train indices before batching
-    record_training_windows: false # write one JSONL line per call to record_path
-    record_path: null              # null → training_windows.jsonl in cwd
-    rng_seed: null                 # null → fresh randomness per call
-    rescore_freq: 10               # Caching: steps 1+2 recomputed every rescore_freq
+    windows: peak_augmented
+    n_extra_peaks: -1
+    patch_size: 64
+    batch_cells_max: 2250000
+    selection: scored
+    min_thk_in_window: 0.0
+    score_alpha: 1.0
+    temporal_downsample: 1
+    shuffle_training_windows: true
+    record_training_windows: false
+    record_path: null
+    rng_seed: null
+    rescore_freq: 10
   data_preparation:
     framesizemax: 100000000
     patches_per_batch: 1
@@ -335,7 +317,7 @@ iceflow:
     print_cost_freq: 1
   vertical_velocity:
     enabled: false
-    version: 3                # 1 and 2 are deprecated
-    method: fluxform          # fluxform (alias kinematic): layer-flux divergence with the thk scheme | incompressibility: centred matrix form
-    slope_stencil: staggered  # fluxform: layer slope on the staggered grid of the ice-flow energy | central
-    smooth_sigma: 1.0         # ice-masked Gaussian filter of W, std in grid cells (0 = off)
+    version: 3
+    method: fluxform
+    slope_stencil: staggered
+    smooth_sigma: 1.0
