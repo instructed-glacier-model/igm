@@ -2,5 +2,5 @@ description: Compute the vertically-averaged Arrhenius rate factor from ice temp
 category: cryosphere
 type: core #  `core`, `community`, `experimental`, or `deprecated`
 authors: [Guillaume Jouvet, Thomas Gregov]
-needs: [T, omega]
+needs: [E]
 updates: [arrhenius]
