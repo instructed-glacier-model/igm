@@ -3,6 +3,7 @@ method:
   Units: dimless
   Description: "Climate implementation to use: `simple`, `oggm`, `glacialindex`, or `station`."
 simple:
+  Description: "Constant temperature and precipitation at a reference elevation, adjusted to the surface elevation (`state.usurf`) via vertical lapse rates and repeated over 12 months for the SMB modules."
   update_freq:
     Type: float
     Units: yr
@@ -44,6 +45,7 @@ simple:
     Units: dimless
     Description: "Shift the seasonal cycle by 6 months for southern-hemisphere glaciers."
 oggm:
+  Description: "Historical monthly temperature and precipitation from the OGGM `climate_historical.nc` file of a glacier (RGI)."
   update_freq:
     Type: float
     Units: yr
@@ -65,6 +67,7 @@ oggm:
     Units: dimless
     Description: "Random seed for stochastic perturbations."
 glacialindex:
+  Description: "Climate interpolated between two end members (GI = 0 and GI = 1) by a transient glacial-index signal."
   update_freq:
     Type: float
     Units: yr
@@ -98,6 +101,7 @@ glacialindex:
     Units: yr^{-1}
     Description: "Number of samples per year used to represent the seasonal cycle: the monthly fields of the climate files are linearly interpolated onto this many sub-annual steps (12 = monthly, 52 = weekly). Independent of update_freq, which only sets how often (in years) the climate is recomputed. Must be >= the number of time records in the climate files. Memory grows linearly with it (52 uses ~4x the memory of 12)."
 station:
+  Description: "Synthetic climate built from a reference precipitation station, an adiabatic lapse rate and an optional time series of offsets."
   update_freq:
     Type: float
     Units: yr

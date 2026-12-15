@@ -1,3 +1,7 @@
+use_existing_thk:
+  Type: boolean
+  Description: "Start the thickness inversion from the existing state.thk instead of the initial estimate computed by initial_thickness() from the surface and observed velocities."
+  Units: dimless
 optimization:
   minimizer_patience:
     Type: integer
@@ -70,7 +74,7 @@ output:
     Units: dimless
   vars_to_save:
     Type: list
-    Description: "2D fields saved at each write."
+    Description: "2D fields saved at each write; velbase_mag, velsurf_mag, velsurfobs_mag and sliding_ratio are computed when requested."
     Units: dimless
 variables:
   Type: list

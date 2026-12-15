@@ -13,7 +13,7 @@ adiabatic_lapse_rate:
 air_temperature_stdev:
   Type: float
   Units: °C or Kelvin
-  Description: "The space-independent standard deviation of the daily temperature variability"
+  Description: "The space-independent standard deviation of the daily temperature variability, used by the positive-degree-day SMB"
 precipitation_lapse_rate:
   Type: float
   Units: Percent per 100 m

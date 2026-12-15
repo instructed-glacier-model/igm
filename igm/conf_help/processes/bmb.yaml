@@ -1,7 +1,7 @@
 method:
   Type: string
   Units: dimless
-  Description: "Sub-shelf melt law: `zero` (no ocean melt; with `include_grounded_melt`, `bmb = -basal_melt_rate`), `prescribed`, `quadratic`, `pico`, `picop` or `plume`."
+  Description: "Sub-shelf melt law: `zero` (no ocean melt; with `include_grounded_melt`, `bmb = -basal_melt_rate`), `prescribed`, `quadratic`, `pico`, `picop` or `plume`. `pico` is the box model of Reese et al. (2018), `picop` feeds the PICO box properties (set by the `pico` parameters) to the plume melt of Lazeroms et al. (2018), and `plume` is the buoyant-plume melt of Lazeroms et al. (2019)."
 update_freq:
   Type: float
   Units: yr
@@ -199,8 +199,8 @@ grounding_line_depth:
   tol:
     Type: float
     Units: m
-    Description: "Convergence tolerance of the grounding-line depth iteration."
+    Description: "Convergence tolerance of the grounding-line depth iteration (picop and plume)."
   max_iter:
     Type: integer
     Units: dimless
-    Description: "Maximum number of Jacobi sweeps of the grounding-line depth iteration."
+    Description: "Maximum number of Jacobi sweeps of the grounding-line depth iteration (picop and plume)."

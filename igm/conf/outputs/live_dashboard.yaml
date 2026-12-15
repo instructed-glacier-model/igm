@@ -1,10 +1,10 @@
 live_dashboard:
-  mode: "2d"              # "2d" (matplotlib planview) or "3d" (PyVista GPU)
-  update_freq: 1          # update every N save events (1 = every save)
-  figsize: [14, 9]        # figure size in inches (2d mode only)
-  dpi: 100                # figure resolution (2d mode only)
-  vel_max: 500.0          # velocity colorbar max (m/yr)
-  thk_max: 800.0          # thickness colorbar max (m)
-  save_frames: false      # also save PNG frames
-  headless: false         # use non-interactive Agg backend (for CI / no-display environments)
-  window_size: [1200, 800] # 3d mode window size
+  mode: "2d"
+  update_freq: 1
+  figsize: [14, 9]
+  dpi: 100
+  vel_max: 500.0
+  thk_max: 800.0
+  save_frames: false
+  headless: false
+  window_size: [1200, 800]

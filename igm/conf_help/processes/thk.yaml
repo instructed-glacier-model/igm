@@ -50,26 +50,26 @@ implicit:
     tol:
       Type: float
       Units: dimless
-      Description: "Requested relative residual tolerance for the implicit BiCGSTAB solve. The effective tolerance includes a small roundoff floor proportional to machine epsilon times the largest operator diagonal; use float64 when a tighter high-CFL solve is required."
+      Description: "Requested relative residual tolerance for the implicit BiCGSTAB solve. The effective tolerance includes a small roundoff floor proportional to machine epsilon times the largest operator diagonal; use float64 when a tighter high-CFL solve is required. Used only with scheme: implicit."
     max_iter:
       Type: integer
       Units: dimless
-      Description: "Maximum number of implicit BiCGSTAB iterations per thickness step."
+      Description: "Maximum number of implicit BiCGSTAB iterations per thickness step. Used only with scheme: implicit."
     max_restarts:
       Type: integer
       Units: dimless
-      Description: "Maximum low-memory BiCGSTAB residual-replacement restarts after numerical breakdown or recursive-residual drift."
+      Description: "Maximum low-memory BiCGSTAB residual-replacement restarts after numerical breakdown or recursive-residual drift. Used only with scheme: implicit."
     failure_policy:
       Type: string
       Units: dimless
-      Description: "Action when the implicit solver does not converge: `stop` retains the old thickness, sets state.thk_step_accepted=false, and stops the run without a host synchronization; `accept` uses the best available iterate."
+      Description: "Action when the implicit solver does not converge: `stop` retains the old thickness, sets state.thk_step_accepted=false, and stops the run without a host synchronization; `accept` uses the best available iterate. Used only with scheme: implicit."
 slope_type:
   Type: string
   Units: dimless
   Description: "Type of slope limiter for the explicit ice-thickness equation (`godunov`, `minmod`, or `superbee`). The FFSL scheme requires its monotone Superbee reconstruction."
 divflux_smooth_sigma:
   Type: float
-  Units: dimless
+  Units: cells
   Description: "If > 0, Gaussian-filter the staggered fluxes Qx/Qy (std in grid cells) before taking the divergence in the explicit thickness transport. The filtered flux remains conservative; 0 disables filtering."
 ratio_density:
   Type: float

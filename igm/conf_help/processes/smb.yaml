@@ -7,6 +7,7 @@ smb_outside_icemask:
   Units: m yr^{-1} ice eq.
   Description: "SMB imposed outside the icemask (if an icemask is provided) where the computed SMB is positive, to prevent ice build-up in masked-out areas, which results from accumulation plus incoming ice flux. Lower it (e.g. -50) if ice still builds up outside the mask."
 simple:
+  Description: "Gradient-based SMB from a time series of ablation and accumulation gradients, ELA and maximum accumulation."
   update_freq:
     Type: float
     Units: yr
@@ -23,11 +24,11 @@ simple:
     enabled:
       Type: bool
       Units: dimless
-      Description: "Enable the correction of the ELA for insolation (aspect and slope of the surface)."
+      Description: "Enable the correction of the ELA for insolation (aspect and slope of the surface) of [Henz et al. (2025)](https://doi.org/10.5194/tc-19-5913-2025)."
     solar_elevation:
       Type: float
       Units: ° (degree)
-      Description: "Solar elevation angle above the horizon (one single value as a midsummer midday value, depending on latitude, see Henz et al. 2025) [degrees]."
+      Description: "Solar elevation angle above the horizon (one single value as a midsummer midday value, depending on latitude, see Henz et al. 2025) [degrees]. The default (60°) is the value for the latitude of the Alps."
     solar_azimuth:
       Type: float
       Units: ° (degree)
@@ -35,12 +36,13 @@ simple:
     ela_per_degree_incidence:
       Type: float
       Units: m °^{-1}
-      Description: "Change in ELA per degree of incidence angle [m/°]."
+      Description: "Change in ELA per degree of incidence angle [m/°]. The ELA is shifted by this value times the difference between the incidence angles on a flat surface and on the local surface; the default (5 m per degree) is from Henz et al. (2025)."
     plot_insolation_check:
       Type: bool
       Units: dimless
-      Description: "Plot a diagnostic figure to check the insolation correction."
+      Description: "Plot a diagnostic figure to check the insolation correction. It is saved as `check_insolation_correction.png` (topography and ELA shift) at the first SMB update."
 oggm:
+  Description: "Temperature-index melt model with the OGGM calibration (`mb_calib.json`); needs `state.precipitation` and `state.air_temp`, e.g. from the `climate` module."
   update_freq:
     Type: float
     Units: yr
@@ -58,6 +60,7 @@ oggm:
     Units: dimless
     Description: "Multiplicative factor applied to the melt rate."
 accpdd:
+  Description: "Accumulation and positive-degree-day melt model [@Hock2003], as in PyPDD; needs `state.precipitation`, `state.air_temp` and optionally `state.air_temp_sd`."
   update_freq:
     Type: float
     Units: yr

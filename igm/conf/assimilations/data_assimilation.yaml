@@ -29,11 +29,6 @@ data_assimilation:
     nb_relaxation_steps: 0
     relaxation_freq: 0
     patience: 0
-    # Patch-wise inversion: when the grid exceeds patch_size, the gradient
-    # tape runs on overlapping windows of patch_size + 2*patch_halo and only
-    # the halo-stripped core of each window gradient is kept, bounding peak
-    # GPU memory by the window size. 0 disables (always full-grid tape).
-    # patch_halo must exceed the emulator receptive-field radius.
     patch_size: 1024
     patch_halo: 64
   regularization:
@@ -44,17 +39,17 @@ data_assimilation:
     thk_1st_der_disc_version: new
     abl_acc_balance: 1.0
     slidingco: 1.0
-    tau_ref: 1.0       # mirror of slidingco for the new (unified) stack
+    tau_ref: 1.0
     arrhenius: 10.0
     divflux: 1.0
-    usurf: 0.0         # smoothness of (usurf - usurfobs) when usurf is a control; 0 disables
+    usurf: 0.0
     smooth_anisotropy_factor: 1.0
     smooth_anisotropy_factor_sl: 1.0
     smooth_anisotropy_var: 'vel'
-    divflux_sole_mask: false  # divflux roughness taken between ice cells only
-    fastfric: 0.0             # pull friction toward 0 on fast ice; 0 disables
-    fastfric_uthr: 300.0      # ramp onset on observed speed (m/yr)
-    fastfric_uscale: 300.0    # ramp width (m/yr)
+    divflux_sole_mask: false
+    fastfric: 0.0
+    fastfric_uthr: 300.0
+    fastfric_uscale: 300.0
     convexity_weight: 0.0
     convexity_power: 1.3
     to_regularize: topg
@@ -62,28 +57,25 @@ data_assimilation:
     usurfobs_std: 2.0
     velsurfobs_std: 1.0
     thkobs_std: 3.0
-    thkprior_scale: 1.0      # tolerance multiplier on the thkinit prior (cost "thkprior")
-    thkprior_std_floor: 5.0  # min sigma (m) for the thkinit_err-based tolerance
+    thkprior_scale: 1.0
+    thkprior_std_floor: 5.0
     divfluxobs_std: 1.0
     volobsprop_std: 0.1
     uniformize_thkobs: true
-    velsurf_fit: linear      # linear | log | linear+log (log = per-pixel ln-speed misfit)
-    velsurflog_std: 0.1      # sigma of the log misfit, in ln units
+    velsurf_fit: linear
+    velsurflog_std: 0.1
     include_low_speed_term: false
     velsurfobs_thr: 0.0
     log_slidingco: false
   divflux:
-    method: upwind      # used by divfluxobs/divfluxfcz only. divfluxpen and the saved
-                        # state.divflux diagnostic ALWAYS use the forward transport
-                        # operator (slope limiter) — single source of truth, see
-                        # data_assimilation.utils.compute_forward_divflux.
+    method: upwind
     force_zero_sum: false
-    pen_dt: 0.1         # nominal transport dt (yr) entering the forward-operator flux
+    pen_dt: 0.1
   scaling:
     thk: 2.0
     usurf: 0.5
     slidingco: 0.0001
-    tau_ref: 0.0001     # mirror of slidingco for the new (unified) stack
+    tau_ref: 0.0001
     arrhenius: 0.1
   output:
     freq: 50

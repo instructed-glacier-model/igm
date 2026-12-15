@@ -1,22 +1,18 @@
 core:
-  # Input / Output
   url_data: ""
   folder_data: data
   logging_file: ""
 
-  # Logging
   logging: False
   tf_logging_level: WARNING
   igm_logging_level: WARNING
 
-  # Hardware
   hardware:
     gpu_info: False
     visible_gpus: [0]
     strategy: none
     profile: False
 
-  # Misc
   print_params: False
   print_comp: False
   print_info: True
@@ -24,12 +20,10 @@ core:
   check_compat_params: True
   check_module_needs: False
 
-  # State variable aliases
   aliases:
     builtin: []
     extra_files: []
 
-  # Custom Modules
   structure:
     root_foldername: user
     conf_foldername: conf
