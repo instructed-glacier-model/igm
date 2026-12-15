@@ -10,18 +10,18 @@ import types
 from pathlib import Path
 
 import numpy as np
-
 import pytest
 from omegaconf import OmegaConf
 
+from igm.common.runner.configuration.loader import load_yaml_recursive
 from igm.processes.iceflow.networks.artifacts import (
-    EmulatorArtifact,
-    validate_emulator_artifact,
-    capture_artifact_compatibility,
     HARD_CHECKS,
     WARNING_CHECKS,
+    EmulatorArtifact,
+    capture_artifact_compatibility,
     load_emulator_artifact,
     save_emulator_artifact,
+    validate_emulator_artifact,
 )
 
 
@@ -37,11 +37,9 @@ def _cfg(
     basis_horizontal: str = "q1",
     u_ref: float = 1.0,
 ):
-    defaults = OmegaConf.load(
-        Path(__file__).parents[2] / "igm/conf/processes/iceflow.yaml"
-    )
+    defaults = load_yaml_recursive(Path(__file__).parents[2] / "igm/conf/processes")
     return OmegaConf.merge(
-        {"processes": defaults},
+        {"processes": {"iceflow": defaults.iceflow}},
         {
             "processes": {
                 "iceflow": {
@@ -228,9 +226,10 @@ def test_artifact_with_the_former_unified_keys_validates():
 @pytest.mark.unit
 def test_legacy_emulator_resolves_and_loads_by_name():
     import tensorflow as tf
+
     from igm.processes.iceflow.networks.legacy import (
-        resolve_legacy_emulator,
         load_legacy_emulator,
+        resolve_legacy_emulator,
     )
 
     assert resolve_legacy_emulator("dahunet.keras") is None
@@ -259,6 +258,7 @@ def test_pretrained_without_path_raises():
 @pytest.mark.unit
 def test_legacy_emulator_relative_path_and_missing_fieldin(tmp_path):
     import shutil
+
     from igm.processes.iceflow.networks.legacy import resolve_legacy_emulator
 
     bundled = resolve_legacy_emulator("pinnbp_10_4_cnn_8_16_2_1_a")

@@ -185,17 +185,16 @@ def test_train_save_load_resume(
     # ------------------------------------------------------------------ #
     from omegaconf import OmegaConf
 
+    from igm.common.runner.configuration.loader import load_yaml_recursive
     from igm.processes.iceflow.networks.artifacts import (
         EmulatorArtifact,
         load_emulator_artifact,
     )
 
-    # Mirror the cfg used during training (iceflow.yaml defaults + params.yaml overrides).
-    defaults = OmegaConf.load(
-        Path(__file__).parents[2] / "igm/conf/processes/iceflow.yaml"
-    )
+    # Mirror the cfg used during training (iceflow defaults + params.yaml overrides).
+    defaults = load_yaml_recursive(Path(__file__).parents[2] / "igm/conf/processes")
     _load_cfg = OmegaConf.merge(
-        {"processes": defaults},
+        {"processes": {"iceflow": defaults.iceflow}},
         {
             "processes": {
                 "iceflow": {
@@ -236,11 +235,11 @@ def test_train_save_load_resume(
     # ------------------------------------------------------------------ #
     # Phase 4: restore from checkpoint and verify start epoch             #
     # ------------------------------------------------------------------ #
-    from igm.processes.iceflow.mappings.network import MappingNetwork
     from igm.assimilations.pretraining.trainer import Trainer
     from igm.assimilations.pretraining.training_utils import (
         build_tfrecord_datasets_for_nz,
     )
+    from igm.processes.iceflow.mappings.network import MappingNetwork
 
     cfg = OmegaConf.create(
         {

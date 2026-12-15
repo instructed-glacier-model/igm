@@ -15,6 +15,7 @@ import tensorflow as tf
 from omegaconf import OmegaConf
 
 import igm
+from igm.common.runner.configuration.loader import load_yaml_recursive
 from igm.processes.enthalpy.dissipation.utils import compute_friction_heat
 from igm.processes.iceflow.discretization.horizontal import HorizontalDiscrs
 from igm.processes.iceflow.discretization.vertical import VerticalDiscrs
@@ -40,9 +41,7 @@ WEIGHTED = {
     "mohr_coulomb": {"effective_pressure"},
 }
 INPUTS = ["thk", "usurf", "arrhenius", "tau_ref", "dX", "water_level"]
-DEFAULTS = OmegaConf.load(
-    Path(igm.__file__).parent / "conf" / "processes" / "iceflow.yaml"
-)
+DEFAULTS = load_yaml_recursive(Path(igm.__file__).parent / "conf" / "processes")
 
 
 def _cfg(law, basis="q1", use_subgrid_gl=None, use_mask_gr=True, **sliding):
@@ -55,7 +54,7 @@ def _cfg(law, basis="q1", use_subgrid_gl=None, use_mask_gr=True, **sliding):
     if law != "weertman":
         inputs.append("effective_pressure")
     return OmegaConf.merge(
-        {"processes": DEFAULTS},
+        {"processes": {"iceflow": DEFAULTS.iceflow}},
         {
             "processes": {
                 "iceflow": {

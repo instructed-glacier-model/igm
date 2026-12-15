@@ -6,6 +6,7 @@ import pytest
 import tensorflow as tf
 from omegaconf import OmegaConf
 
+from igm.common.runner.configuration.loader import load_yaml_recursive
 from igm.processes.iceflow.energy import cost as iceflow_cost
 from igm.processes.iceflow.evaluator.evaluator import (
     EvaluatorParams,
@@ -323,10 +324,10 @@ def test_abs_change_rmse_is_spatial_vector_rmse():
 
 
 def test_abs_change_can_be_enabled_from_halt_configuration():
-    config_path = (
-        Path(__file__).resolve().parents[2] / "igm/conf/processes/iceflow.yaml"
+    defaults = load_yaml_recursive(
+        Path(__file__).resolve().parents[2] / "igm/conf/processes"
     )
-    cfg = OmegaConf.create({"processes": OmegaConf.load(config_path)})
+    cfg = OmegaConf.create({"processes": {"iceflow": defaults.iceflow}})
     cfg_halt = cfg.processes.iceflow.halt
     assert InterfaceHalt.get_halt_args(cfg)["crit_success"] == []
 

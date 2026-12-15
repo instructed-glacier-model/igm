@@ -10,13 +10,14 @@ import tensorflow as tf
 from omegaconf import OmegaConf
 
 import igm
+from igm.common.runner.configuration.loader import load_yaml_recursive
 from igm.processes.enthalpy.dissipation.utils import compute_friction_heat
+from igm.processes.iceflow.discretization import HorizontalDiscrs, VerticalDiscrs
 from igm.processes.iceflow.energy.components.sliding import (
     SlidingComponents,
     SlidingParams,
     get_sliding_params_args,
 )
-from igm.processes.iceflow.discretization import HorizontalDiscrs, VerticalDiscrs
 
 DTYPE = tf.float64
 SECONDS_PER_YEAR = 31556926.0
@@ -24,12 +25,10 @@ NY, NX = 6, 8
 
 
 def _cfg(law, u_ref, exponent):
-    defaults = OmegaConf.load(
-        Path(igm.__file__).parent / "conf" / "processes" / "iceflow.yaml"
-    )
+    defaults = load_yaml_recursive(Path(igm.__file__).parent / "conf" / "processes")
     inputs = ["thk", "usurf", "arrhenius", "tau_ref", "dX", "effective_pressure"]
     return OmegaConf.merge(
-        {"processes": defaults},
+        {"processes": {"iceflow": defaults.iceflow}},
         {
             "processes": {
                 "iceflow": {

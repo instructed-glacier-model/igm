@@ -1,4 +1,6 @@
-import os, yaml
+import os
+
+import yaml
 from omegaconf import OmegaConf
 
 
@@ -17,9 +19,15 @@ def load_yaml_as_cfg(yaml_filename):
 
 
 def load_yaml_recursive(base_dir, exclude=None):
+    """Load every YAML file under base_dir, nested by folder and file name.
+
+    A file whose top-level keys name other files of its folder extends them, as in
+    Hydra: iceflow_advanced.yaml holds `iceflow:` and is merged into iceflow.
+    """
     excluded = set(exclude or [])
     config = {}
     for root, _, files in os.walk(base_dir):
+        names = {os.path.splitext(file)[0] for file in files}
         for file in files:
             if file.endswith(".yaml") or file.endswith(".yml"):
                 full_path = os.path.join(root, file)
@@ -32,6 +40,7 @@ def load_yaml_recursive(base_dir, exclude=None):
 
                 # Load the YAML file
                 yaml_conf = OmegaConf.load(full_path)
+                targets = [key for key in yaml_conf if key != "defaults"]
 
                 # Nest it in the config dictionary
                 sub_conf = config
@@ -41,6 +50,11 @@ def load_yaml_recursive(base_dir, exclude=None):
                     sub_conf[keys[-1]] = OmegaConf.merge(
                         sub_conf.get(keys[-1], {}), yaml_conf[keys[-1]]
                     )
+                elif targets and all(key in names for key in targets):
+                    for key in targets:
+                        sub_conf[key] = OmegaConf.merge(
+                            sub_conf.get(key, {}), yaml_conf[key]
+                        )
                 else:
                     sub_conf[keys[-1]] = yaml_conf
 

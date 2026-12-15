@@ -1,5 +1,8 @@
+defaults:
+  - _self_
+  - iceflow_advanced
+
 iceflow:
-  force_max_velbar: 0.0
   physics:
     energy_components: [viscosity, gravity, sliding]
     sliding:
@@ -29,14 +32,9 @@ iceflow:
       enhancement_factor: 1.0
       exponent: 3.0
       regularization: 1.0e-05
-    thr_ice_thk: 0.1
-    max_sr: 1.0e+20
-    force_negative_gravitational_energy: false
     cf_eswn: []
   numerics:
     precision: single
-    ord_grad_u: l2_weighted
-    ord_grad_theta: l2_weighted
     Nz: 4
     vert_spacing: 4.0
     basis_horizontal: central
@@ -52,6 +50,7 @@ iceflow:
   optimizer: adam
   nbit: 5
   nbit_init: 300
+  retrain_freq: 5
   init_stop:
     enabled: false
     target_grounded: 1.0
@@ -69,17 +68,11 @@ iceflow:
       precision: null
     log: init_stop.csv
     display: true
-  nbit_warmup: -1
-  retrain_freq: 5
-  retrain_threshold: 1.0e+10
-  newton:
-    damping: 1e-6
   adam:
     lr: 5.0e-04
     lr_init: 2.0e-03
     lr_decay: 1.0
     lr_decay_steps: 1000
-    optimizer_clipnorm: 1.0
   lbfgs:
     memory: 10
     alpha_min: 0.0
@@ -90,14 +83,7 @@ iceflow:
     cg_max_iter: 100
     line_search_compile: false
     print_timing: false
-    damping: 1e-6
-    damping_adaptive: false
-    damping_min: 1e-12
-    damping_max: 1e2
-    damping_down: 0.25
-    damping_up: 4.0
     hvp_mode: autodiff
-    hvp_verify: false
     probe_mode: autodiff
     probe_batch: 0
     preconditioner: block_jacobi
@@ -107,104 +93,22 @@ iceflow:
       smoother_weight: 0.6666666666666666
       smoother_steps: 1
       coarse_size: 8
-  error_estimator:
-    enabled: false
-    freq: 250
-    estimate_at_start: true
-    cg_iters: [10]
-    cg_tol: 1.0e-6
-    hvp_mode: banded
-    probe_mode: fd
-    hvp_verify: false
-    preconditioner: barotropic_multigrid
-    multigrid:
-      smoother_weight: 0.6666666666666666
-      smoother_steps: 1
-      coarse_size: 8
-    damping: 1.0e-16
-    operator_update_freq: 0
-    operator_refresh_rel_change: 0.05
-    newton_steps: 2
-    disable_xla: true
-    precision: double
-    use_basin_mask: true
-    record_path: error_estimate.jsonl
-    save_fields_dir: null
-    publish_field: true
-    reference_file: null
-    verbose: true
-  gauss_newton:
-    cg_max_iter: 50
-    forcing_eta_min: 1.0e-2
-    forcing_eta_max: 0.5
-    forcing_gamma: 0.9
-    forcing_power: 1.5
-    damping_rel_init: 1.0e-2
-    damping_rel_min: 1.0e-8
-    damping_rel_max: 1.0e2
-    lm_ratio_low: 0.25
-    lm_ratio_high: 0.75
-    damping_down: 0.25
-    damping_up: 4.0
-    solve_retries: 3
-    power_iterations: 6
-    armijo_c1: 1.0e-4
-    armijo_contraction: 0.5
-    line_search_max_iter: 12
-    hu_mode: banded
-    probe_mode: autodiff
-    hvp_verify: false
-    preconditioner: auto
-    precond_update_freq: 3
-    print_timing: false
-    nystrom:
-      rank: 32
-      seed: 0
-      sketch_memory_gb: 2.0
-      minimum_rank: 8
-      print_timing: false
-  tridiag_newton:
-    assembly: probe
-    scalar_flowline: false
-    damping: 1e-6
-    damping_adaptive: false
-    damping_min: 1e-12
-    damping_max: 1e2
-    damping_down: 0.25
-    damping_up: 4.0
-    probe_mode: fd
-  trust_region:
-    cg_max_iter: 100
-    cg_tol: 1e-12
-    delta_init: 1e2
-    delta_max: 1e10
-    eta: 0.15
-    damping: 1e-6
   muon:
     lr: 2.0e-02
     momentum: 0.95
-    ns_steps: 5
     lr_1d: 3.0e-04
   soap:
     lr: 3.0e-04
     beta1: 0.95
     beta2: 0.999
-    eps: 1.0e-08
     precond_freq: 10
-    damping: 1.0e-08
   ss_esoap:
     lr: 3.0e-04
     lr_init: 1.0e-03
     beta1: 0.9
     beta2: 0.95
-    eps: 1.0e-08
     tau_trigger: 0.2
-    check_freq: 1
     warmup: 0
-    tau_min: 0.1
-    self_scaling: true
-    damping: 1.0e-08
-    relative_damping: 1.0e-06
     weight_decay: 0.0
     lr_drop_iter: -1
     lr_drop_factor: 1.0
@@ -215,39 +119,11 @@ iceflow:
     stages: []
   line_search: hager-zhang
   inputs: [thk, usurf, arrhenius, tau_ref, dX]
-  normalization:
-    method: fixed
-    fixed:
-      inputs_offsets:
-        thk: 0.0
-        usurf: 1500.0
-        arrhenius: 78.0
-        tau_ref: 0.15
-        slidingco: 0.05
-        dX: 100.0
-        water_level: 0.0
-        effective_pressure: 0.0
-        X: 0.0
-        Y: 0.0
-      inputs_variances:
-        thk: 4.0e4
-        usurf: 1.0e6
-        arrhenius: 1600.0
-        tau_ref: 4.0e-3
-        slidingco: 1.0e-3
-        dX: 1.0e4
-        water_level: 2.5e5
-        effective_pressure: 4.0
-        X: 2.5e9
-        Y: 2.5e9
   network:
-    debug_mode: false
-    debug_freq: 100
     pretrained: false
     pretrained_path: ""
     save_model: false
     print_summary: false
-    output_scale: 1.0
     seed: null
     fp16_inference: false
     architecture: dahunet
@@ -258,66 +134,29 @@ iceflow:
       nb_layers: 6
       conv_ker_size: 3
       residual: true
-  adaptive_time:
-    method: none
-    enabled_observation: false
-    credit:
-      kappa: 1.0e-3
-      retrain_freq_max: 100
-      record_path: credit_log.jsonl
-  adaptive_patching:
-    enabled: false
-    windows: peak_augmented
-    n_extra_peaks: -1
-    patch_size: 64
-    batch_cells_max: 2250000
-    selection: scored
-    min_thk_in_window: 0.0
-    score_alpha: 1.0
-    temporal_downsample: 1
-    shuffle_training_windows: true
-    record_training_windows: false
-    record_path: null
-    rng_seed: null
-    rescore_freq: 10
   data_preparation:
     framesizemax: 100000000
     patches_per_batch: 1
   halt:
     freq: 1
-    raise_on_failure: false
     success: []
     failure: []
     criteria:
       rel_tol:
         tol: 1e-3
-        ord: l2
       rel_initial:
         tol: 1e-3
-        ord: l2
       abs_tol:
         tol: 1e-3
-        ord: l2_weighted
       abs_change:
         tol: 1.0
-        reduction: max
-        consecutive: 1
       patience:
         patience: 100
       inf: {}
       nan: {}
-    metrics:
-      theta: {}
-      u: {}
-      cost: {}
-      grad_u_norm: {}
-      grad_theta_norm: {}
   display:
     print_cost: false
     print_cost_freq: 1
   vertical_velocity:
     enabled: false
-    version: 3
     method: fluxform
-    slope_stencil: staggered
-    smooth_sigma: 1.0

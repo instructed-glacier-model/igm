@@ -1,0 +1,181 @@
+iceflow:
+  force_max_velbar: 0.0
+  physics:
+    thr_ice_thk: 0.1
+    max_sr: 1.0e+20
+    force_negative_gravitational_energy: false
+  numerics:
+    ord_grad_u: l2_weighted
+    ord_grad_theta: l2_weighted
+  nbit_warmup: -1
+  retrain_threshold: 1.0e+10
+  newton:
+    damping: 1e-6
+  adam:
+    optimizer_clipnorm: 1.0
+  cg_newton:
+    damping: 1e-6
+    damping_adaptive: false
+    damping_min: 1e-12
+    damping_max: 1e2
+    damping_down: 0.25
+    damping_up: 4.0
+    hvp_verify: false
+  error_estimator:
+    enabled: false
+    freq: 250
+    estimate_at_start: true
+    cg_iters: [10]
+    cg_tol: 1.0e-6
+    hvp_mode: banded
+    probe_mode: fd
+    hvp_verify: false
+    preconditioner: barotropic_multigrid
+    multigrid:
+      smoother_weight: 0.6666666666666666
+      smoother_steps: 1
+      coarse_size: 8
+    damping: 1.0e-16
+    operator_update_freq: 0
+    operator_refresh_rel_change: 0.05
+    newton_steps: 2
+    disable_xla: true
+    precision: double
+    use_basin_mask: true
+    record_path: error_estimate.jsonl
+    save_fields_dir: null
+    publish_field: true
+    reference_file: null
+    verbose: true
+  gauss_newton:
+    cg_max_iter: 50
+    forcing_eta_min: 1.0e-2
+    forcing_eta_max: 0.5
+    forcing_gamma: 0.9
+    forcing_power: 1.5
+    damping_rel_init: 1.0e-2
+    damping_rel_min: 1.0e-8
+    damping_rel_max: 1.0e2
+    lm_ratio_low: 0.25
+    lm_ratio_high: 0.75
+    damping_down: 0.25
+    damping_up: 4.0
+    solve_retries: 3
+    power_iterations: 6
+    armijo_c1: 1.0e-4
+    armijo_contraction: 0.5
+    line_search_max_iter: 12
+    hu_mode: banded
+    probe_mode: autodiff
+    hvp_verify: false
+    preconditioner: auto
+    precond_update_freq: 3
+    print_timing: false
+    nystrom:
+      rank: 32
+      seed: 0
+      sketch_memory_gb: 2.0
+      minimum_rank: 8
+      print_timing: false
+  tridiag_newton:
+    assembly: probe
+    scalar_flowline: false
+    damping: 1e-6
+    damping_adaptive: false
+    damping_min: 1e-12
+    damping_max: 1e2
+    damping_down: 0.25
+    damping_up: 4.0
+    probe_mode: fd
+  trust_region:
+    cg_max_iter: 100
+    cg_tol: 1e-12
+    delta_init: 1e2
+    delta_max: 1e10
+    eta: 0.15
+    damping: 1e-6
+  muon:
+    ns_steps: 5
+  soap:
+    eps: 1.0e-08
+    damping: 1.0e-08
+  ss_esoap:
+    eps: 1.0e-08
+    check_freq: 1
+    tau_min: 0.1
+    self_scaling: true
+    damping: 1.0e-08
+    relative_damping: 1.0e-06
+  normalization:
+    method: fixed
+    fixed:
+      inputs_offsets:
+        thk: 0.0
+        usurf: 1500.0
+        arrhenius: 78.0
+        tau_ref: 0.15
+        slidingco: 0.05
+        dX: 100.0
+        water_level: 0.0
+        effective_pressure: 0.0
+        X: 0.0
+        Y: 0.0
+      inputs_variances:
+        thk: 4.0e4
+        usurf: 1.0e6
+        arrhenius: 1600.0
+        tau_ref: 4.0e-3
+        slidingco: 1.0e-3
+        dX: 1.0e4
+        water_level: 2.5e5
+        effective_pressure: 4.0
+        X: 2.5e9
+        Y: 2.5e9
+  network:
+    debug_mode: false
+    debug_freq: 100
+    output_scale: 1.0
+  adaptive_time:
+    method: none
+    enabled_observation: false
+    credit:
+      kappa: 1.0e-3
+      retrain_freq_max: 100
+      record_path: credit_log.jsonl
+  adaptive_patching:
+    enabled: false
+    windows: peak_augmented
+    n_extra_peaks: -1
+    patch_size: 64
+    batch_cells_max: 2250000
+    selection: scored
+    min_thk_in_window: 0.0
+    score_alpha: 1.0
+    temporal_downsample: 1
+    shuffle_training_windows: true
+    record_training_windows: false
+    record_path: null
+    rng_seed: null
+    rescore_freq: 10
+  halt:
+    raise_on_failure: false
+    criteria:
+      rel_tol:
+        ord: l2
+      rel_initial:
+        ord: l2
+      abs_tol:
+        ord: l2_weighted
+      abs_change:
+        reduction: max
+        consecutive: 1
+    metrics:
+      theta: {}
+      u: {}
+      cost: {}
+      grad_u_norm: {}
+      grad_theta_norm: {}
+  vertical_velocity:
+    version: 3
+    slope_stencil: staggered
+    smooth_sigma: 1.0
