@@ -209,6 +209,44 @@ def test_cg_newton_solves_coupled_quadratic(
     assert float(optimizer.last_cg_relative_residual.numpy()) < 1.0e-10
 
 
+def test_autodiff_cg_reuses_graph_for_nested_energy_with_runtime_inputs(monkeypatch):
+    shape = (1, 2, 6, 7)
+    zeros = tf.zeros(shape)
+    mapping = MappingIdentity([], zeros, zeros, precision="single")
+
+    @tf.function
+    def energy(U, V, inputs):
+        weights = tf.unstack(inputs, axis=-1)[0][:, tf.newaxis]
+        return 0.5 * tf.reduce_sum(weights * ((U - 1.0) ** 2 + (V + 1.0) ** 2))
+
+    optimizer = OptimizerCGNewton(
+        cost_fn=energy,
+        map=mapping,
+        print_cost=False,
+        iter_max=1,
+        damping=1.0,
+        preconditioner="none",
+    )
+    cg_solve = optimizer._cg_solve
+    cg_args = {}
+
+    def record_cg_args(**kwargs):
+        cg_args.update(kwargs)
+        return cg_solve(**kwargs)
+
+    monkeypatch.setattr(optimizer, "_cg_solve", record_cg_args)
+    for weight in (1.0, 4.0, 2.0):
+        mapping.set_theta([zeros, zeros])
+        optimizer.minimize(tf.fill((1, 6, 7, 3), weight))
+        expected = weight / (weight + 1.0)
+        np.testing.assert_allclose(mapping.U, expected, rtol=1.0e-6)
+        np.testing.assert_allclose(mapping.V, -expected, rtol=1.0e-6)
+
+    assert cg_solve.experimental_get_tracing_count() == 1
+    concrete = cg_solve.get_concrete_function(**cg_args)
+    assert not concrete.function_def.attr["_XlaMustCompile"].b
+
+
 @pytest.mark.parametrize("operator_kind", ["autodiff", "banded"])
 @pytest.mark.parametrize(
     ("line_search", "compiled"),

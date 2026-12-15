@@ -24,7 +24,7 @@ class OptimizerCGNewton(Optimizer):
     """
     Matrix-free preconditioned Newton-CG optimizer.
 
-    Each outer iteration solves ``(H + damping I) p = -g`` with a compiled PCG
+    Each outer iteration solves ``(H + damping I) p = -g`` with a traced PCG
     loop. Tensor arguments and variable-backed operator/preconditioner state
     let the compiled graphs be reused across Newton iterations and solves.
     """
@@ -104,6 +104,14 @@ class OptimizerCGNewton(Optimizer):
         )
 
         self.operator: Operator = operator or ADOperator(cost_fn, self.map, precision)
+        if isinstance(self.operator, ADOperator):
+            # Avoid XLA specializing the HVP and recompiling as field values change.
+            self._cg_solve = tf.function(
+                self._cg_solve.python_function,
+                autograph=False,
+                reduce_retracing=True,
+                jit_compile=False,
+            )
 
         self.operator_update_freq = int(operator_update_freq)
         self.precond_update_freq = int(precond_update_freq)
@@ -186,7 +194,7 @@ class OptimizerCGNewton(Optimizer):
         inputs: tf.Tensor,
         damping: tf.Tensor,
     ) -> Tuple[tf.Tensor, tf.Tensor, tf.Tensor]:
-        """Solve ``(H + damping I) x = b`` with compiled PCG."""
+        """Solve ``(H + damping I) x = b`` with PCG."""
 
         def A(vector):
             return self.operator.hvp(inputs, vector, damping)
