@@ -879,7 +879,11 @@ network:
     Units: dimless
   pretrained_path:
     Type: string
-    Description: "Pretrained network to load when pretrained is true (required then). A bare name selects an emulator shipped with igm: dahunet.keras, dahunet_mini.keras, dahunet_micro.keras, dahunet_edu.keras, or a legacy .h5 folder such as pinnbp_10_4_cnn_16_32_2_1_a (trained with u_ref = 1). Otherwise a path to a .keras artifact, an artifact directory, or a legacy folder holding model.h5 and fieldin.dat (a relative legacy folder is looked up in the directory igm_run is launched from)."
+    Description: "Pretrained network to load when pretrained is true (required then). A bare name selects an emulator shipped with igm: dahunet.keras, dahunet_mini.keras, dahunet_micro.keras, dahunet_edu.keras, or a legacy .h5 folder such as pinnbp_10_4_cnn_16_32_2_1_a (trained with u_ref = 1). Otherwise a path to a .keras artifact, an artifact directory, or a legacy folder holding model.h5 and fieldin.dat; a relative path is looked up in the directory igm_run is launched from."
+    Units: dimless
+  save_model:
+    Type: boolean
+    Description: "Save the network in the output folder, as an emulator artifact: emulator_init.keras after the initial training, and emulator_final.keras at the end of the run. A run with the same settings starts from it with pretrained true and pretrained_path set to the file; with nbit_init 0, it skips its own initial training."
     Units: dimless
   print_summary:
     Type: boolean

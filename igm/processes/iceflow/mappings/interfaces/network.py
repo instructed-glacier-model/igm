@@ -77,6 +77,7 @@ class InterfaceNetwork(InterfaceMapping):
                     pretrained_path,
                     cfg=cfg,
                     expected_inputs=cfg_iceflow.inputs,
+                    base_dir=getattr(state, "original_cwd", None),
                 )
         else:
             # Apply the requested precision before constructing a new model.

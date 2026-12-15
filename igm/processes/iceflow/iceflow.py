@@ -22,6 +22,10 @@ from igm.processes.iceflow.evaluator import (
 )
 from igm.processes.iceflow.init_stop import InitStop
 from igm.processes.iceflow.mappings import InterfaceMappings, Mappings
+from igm.processes.iceflow.networks.artifacts import (
+    check_network_export,
+    export_network,
+)
 from igm.processes.iceflow.optimizers import InterfaceOptimizers, Optimizers
 from igm.processes.iceflow.solver import solve_iceflow
 from igm.processes.iceflow.solver.solver import should_normalize
@@ -108,6 +112,19 @@ def initialize(cfg: DictConfig, state: State) -> None:
     mapping = Mappings[mapping_name](**mapping_args)
     state.iceflow.mapping = mapping
 
+    # Check before training that the network can be saved
+    if cfg_iceflow.network.save_model:
+        if mapping_name != "network":
+            raise ValueError(
+                "❌ processes.iceflow.network.save_model needs mapping: network."
+            )
+        if cfg_iceflow.network.fp16_inference:
+            raise ValueError(
+                "❌ processes.iceflow.network.save_model: a network evaluated in float16 "
+                "is not trained, so there is nothing new to save."
+            )
+        check_network_export(state.iceflow_model)
+
     # Initialize optimizer
     cost_fn = get_cost_fn(cfg, state)
     optimizer_name = cfg_iceflow.optimizer
@@ -169,6 +186,9 @@ def initialize(cfg: DictConfig, state: State) -> None:
     if cfg_iceflow.init_stop.enabled:
         init_stop.finish()
 
+    if cfg_iceflow.network.save_model:
+        export_network(state.iceflow_model, cfg, "emulator_init.keras")
+
     # Evaluate once
     evaluate_iceflow(cfg, state)
 
@@ -194,4 +214,8 @@ def update(cfg: DictConfig, state: State) -> None:
 
 def finalize(cfg: DictConfig, state: State) -> None:
     """Finalize the iceflow module."""
-    pass
+    if cfg.get("assimilations") and "pretraining" in cfg.assimilations:
+        return
+
+    if cfg.processes.iceflow.network.save_model:
+        export_network(state.iceflow_model, cfg, "emulator_final.keras")

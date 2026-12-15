@@ -246,6 +246,7 @@ iceflow:
     debug_freq: 100
     pretrained: false
     pretrained_path: ""
+    save_model: false
     print_summary: false
     output_scale: 1.0
     seed: null                # int => deterministic weight init (set_random_seed
