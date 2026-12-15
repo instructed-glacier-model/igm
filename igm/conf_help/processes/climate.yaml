@@ -53,7 +53,7 @@ oggm:
   file:
     Type: string
     Units: dimless
-    Description: "Path to the OGGM climate_historical.nc file."
+    Description: "Text file with the columns time, delta_temp, prec_scal (one header line), read when `clim_trend_array` is empty."
   clim_trend_array:
     Type: list
     Units: dimless
@@ -61,7 +61,7 @@ oggm:
   ref_period:
     Type: list
     Units: yr
-    Description: "Reference period [start, end] for the OGGM climate baseline."
+    Description: "Period [start, end] from which years are drawn at random outside the period of the data."
   seed_par:
     Type: integer
     Units: dimless

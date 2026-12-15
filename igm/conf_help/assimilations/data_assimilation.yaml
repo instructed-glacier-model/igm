@@ -53,7 +53,7 @@ optimization:
     Units: dimless
   fix_opti_normalization_issue:
     Type: boolean
-    Description: "Formerly, the oce was mixing reduce_mean and l2_loss leading to dependence to the resolution of the grid"
+    Description: "Formerly, the code was mixing reduce_mean and l2_loss leading to dependence to the resolution of the grid"
     Units: dimless
   method:
     Type: string
@@ -77,7 +77,7 @@ optimization:
     Units: dimless
   nb_relaxation_steps:
     Type: integer
-    Description: "Number of forward ice dynamics relaxation steps applied after the final optimization iteration to refine the ice geometry solution."
+    Description: "Number of forward ice dynamics relaxation steps applied after the final optimization iteration to refine the ice geometry solution. Requires the thk process."
     Units: dimless
   patch_size:
     Type: integer
@@ -166,7 +166,7 @@ regularization:
     Units: dimless
   smooth_anisotropy_factor_sl:
     Type: float
-    Description: "Smooth anisotropy factor for the slidingco regularization in the optimization"
+    Description: "Smooth anisotropy factor for the friction (tau_ref) regularization in the optimization"
     Units: dimless
   convexity_weight:
     Type: float
@@ -253,7 +253,7 @@ scaling:
     Units: dimless
   usurf:
     Type: float
-    Description: "Scaling factor for the ice thickness in the optimization, serves to adjust step-size of each control relative to each other"
+    Description: "Scaling factor for the surface elevation in the optimization, serves to adjust step-size of each control relative to each other"
     Units: dimless
   slidingco:
     Type: float

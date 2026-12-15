@@ -4,7 +4,7 @@ RGI_ID:
   Units: dimless
 RGI_IDs:
   Type: list
-  Description: "List of RGI IDs of the selected glaciers, G stands for individual Glacier, and C for glacier Complex for RGI7."
+  Description: "Used when RGI_ID is empty: the glaciers to download; only the first one is written to filename."
   Units: dimless
 preprocess:
   Type: boolean
@@ -33,7 +33,7 @@ incl_glathida:
 filename:
   Type: string
   Units: dimless
-  Description: "NetCDF input data file created by OGGM."
+  Description: "NetCDF file written in the data folder, to be read by the local input module."
 remove_RGI_folder:
   Type: boolean
   Description: "Remove the RGI folder once input.nc is built. Keep False if other modules read it (e.g. climate or smb with method oggm)."

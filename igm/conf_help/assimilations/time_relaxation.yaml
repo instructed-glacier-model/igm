@@ -4,7 +4,7 @@ forward_model:
   Units: dimless
 pre_processes:
   Type: list
-  Description: "Process modules called before the forward model each iteration (e.g. effective_pressure, smb_simple). Produce fields the forward model consumes."
+  Description: "Process modules called before the forward model each iteration (e.g. smb). Produce fields the forward model consumes."
   Units: dimless
 post_processes:
   Type: list

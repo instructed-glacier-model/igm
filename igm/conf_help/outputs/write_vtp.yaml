@@ -1,4 +1,4 @@
 vars_to_save:
   Type: list
   Units: dimless
-  Description: "List of variables to be recorded in the ncdf file."
+  Description: "2D fields written on the ice surface to VTP files, one per field and save time."

@@ -10,7 +10,7 @@ physics:
   sliding:
     law:
       Type: string
-      Description: "Type of sliding law."
+      Description: "Sliding law: weertman, budd, mohr_coulomb or regu_coulomb."
       Units: dimless
     use_mask_gr:
       Type: boolean
@@ -42,7 +42,7 @@ physics:
       Units: MPa
     mu:
       Type: float
-      Description: "Till coefficient (regu_coulomb only)."
+      Description: "Coulomb friction coefficient (regu_coulomb only): the basal shear stress tends to mu times the effective pressure at high speed."
       Units: dimless
     q_exponent:
       Type: float
@@ -82,7 +82,7 @@ physics:
       Units: MPa
   gravity_cst:
     Type: float
-    Description: "Gravitational constant."
+    Description: "Gravitational acceleration."
     Units: m s^{-2}
   ice_density:
     Type: float
@@ -113,10 +113,6 @@ physics:
     Type: float
     Description: "Minimal value for the ice thickness in the strain-rate computation."
     Units: m
-  min_sr:
-    Type: float
-    Description: "Minimal value for the strain rate."
-    Units: y^{-1}
   max_sr:
     Type: float
     Description: "Maximum value for the strain rate."
@@ -152,11 +148,11 @@ numerics:
     Units: dimless
   basis_horizontal:
     Type: string
-    Description: "Basis for the horizontal discretization."
+    Description: "Integration rule of the energy in each cell: central (one point, the cheapest), q1, p1 or mac (no checkerboard modes with the direct solver)."
     Units: dimless
   basis_vertical:
     Type: string
-    Description: "Basis for the vertical discretization."
+    Description: "Vertical basis of the velocity: lagrange (Nz levels), legendre (Nz polynomials), molho (Nz = 2) or ssa (Nz = 1)."
     Units: dimless
 mapping:
   Type: string
@@ -925,11 +921,11 @@ network:
     Units: dimless
   architecture:
     Type: string
-    Description: "Type of network."
+    Description: "Network architecture: dahunet, cnn, mlp, fno, cno, hybrid_dahunet_fno or hybrid_dahunet_cno."
     Units: dimless
   params:
     Type: dict
-    Description: "Architecture hyperparameters for the from-scratch path (pretrained: false). Keys depend on `architecture`; an empty dict uses the architecture's built-in defaults. The defaults are the DahuNet hyperparameters tuned with Optuna."
+    Description: "Hyperparameters of a network built from scratch (pretrained: false); the keys depend on `architecture`, and an empty dict uses its built-in defaults. The defaults, tuned with Optuna, are those of dahunet: its backbone (`backend`: cnn, fno or mlp), the physics-based `features` added to the inputs (among dsdx, dsdy, grad_s, u_sia, u_weertman, u_float), and the filters, layers, kernel size and residual connections of the cnn backbone."
     Units: dimless
 adaptive_time:
   Description: "Experimental: when to retrain the network, besides retrain_freq."
@@ -1028,7 +1024,7 @@ halt:
     Units: dimless
   success:
     Type: list
-    Description: "List of success criteria."
+    Description: "List of success rules, each with a criterion and the metric it applies to, e.g. {criterion: abs_change, metric: u, abs_change: {tol: 1.0}}; settings given under the name of the criterion override those of criteria, others are not read."
     Units: dimless
   raise_on_failure:
     Type: boolean
@@ -1036,7 +1032,7 @@ halt:
     Units: dimless
   failure:
     Type: list
-    Description: "List of failure criteria."
+    Description: "List of failure rules, each with a criterion and the metric it applies to, e.g. {criterion: nan, metric: u}; settings given under the name of the criterion override those of criteria, others are not read."
     Units: dimless
   criteria:
     rel_tol:

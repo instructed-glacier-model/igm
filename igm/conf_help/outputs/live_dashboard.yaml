@@ -16,7 +16,7 @@ dpi:
   Description: "Figure resolution in dots per inch (2D only)."
 vel_max:
   Type: float
-  Units: m/a
+  Units: m yr^{-1}
   Description: "Maximum value for the velocity colorbar."
 thk_max:
   Type: float

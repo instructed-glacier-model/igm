@@ -1,6 +1,6 @@
 cst:
   Type: float
-  Units: dimless
+  Units: m^{1-exp} yr^{exp-1}
   Description: "Erosion multiplicative factor, here taken from [@Herman2015]."
 exp:
   Type: float

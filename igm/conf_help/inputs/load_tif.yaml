@@ -1,27 +1,27 @@
 coarsen:
   Type: int
   Units: dimless
-  Description: "Coarsen the data from NetCDF file by a certain (integer) number (2 would be twice coarser ignore data each 2 grid points)"
+  Description: "Coarsen the data from the GeoTIFF files by a certain (integer) number (2 would be twice coarser ignore data each 2 grid points)"
 crop:
   Type: boolean
   Units: dimless
-  Description: "Crop the data from NetCDF file with given top/down/left/right bounds."
+  Description: "Crop the data from the GeoTIFF files with given top/down/left/right bounds."
 xmin:
   Type: float
   Units: m
-  Description: "Crop the data from NetCDF file with the given minimum x bound."
+  Description: "Crop the data from the GeoTIFF files with the given minimum x bound."
 xmax:
   Type: float
   Units: m
-  Description: "Crop the data from NetCDF file with the given maximum x bound."
+  Description: "Crop the data from the GeoTIFF files with the given maximum x bound."
 ymin:
   Type: float
   Units: m
-  Description: "Crop the data from NetCDF file with the given minimum y bound."
+  Description: "Crop the data from the GeoTIFF files with the given minimum y bound."
 ymax:
   Type: float
   Units: m
-  Description: "Crop the data from NetCDF file with the given maximum y bound."
+  Description: "Crop the data from the GeoTIFF files with the given maximum y bound."
 icemask_include:
   Type: boolean
   Units: dimless

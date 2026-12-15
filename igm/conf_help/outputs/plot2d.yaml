@@ -16,5 +16,5 @@ var:
   Description: "Name of the variable to plot."
 var_max:
   Type: float
-  Units: dimless
-  Description: "Maximum value of the varplot variable used to adjust the scaling of the colorbar."
+  Units: units of var
+  Description: "Upper bound of the colour scale of var."
