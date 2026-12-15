@@ -14,7 +14,7 @@ iceflow:
   adam:
     optimizer_clipnorm: 1.0
   cg_newton:
-    damping: 1e-6
+    damping: 1e-16
     damping_adaptive: false
     damping_min: 1e-12
     damping_max: 1e2
