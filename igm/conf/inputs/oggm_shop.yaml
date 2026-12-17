@@ -4,7 +4,7 @@ oggm_shop:
   preprocess: True
   dx: 100.0
   border: 30
-  thk_source: consensus_ice_thickness
+  thk_source: millan_ice_thickness
   vel_source: millan_ice_velocity
   incl_glathida: False
   filename: input.nc

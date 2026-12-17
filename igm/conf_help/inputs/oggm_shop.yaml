@@ -20,7 +20,7 @@ border:
   Units: dimless
 thk_source:
   Type: string
-  Description: "Millan ice thickness (millan_ice_thickness) or consensus ice thickness (consensus_ice_thickness)."
+  Description: "Source of the ice thickness: `millan_ice_thickness`, in all glacier directories, or `consensus_ice_thickness`, in those of RGI 6.0 only. A source missing from the glacier directory gives a zero thickness."
   Units: dimless
 vel_source:
   Type: string

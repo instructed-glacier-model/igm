@@ -87,7 +87,7 @@ data_assimilation:
     vars_to_save:
     - usurf
     - thk
-    - slidingco
+    - tau_ref
     - velsurf_mag
     - velsurfobs_mag
     - divflux
