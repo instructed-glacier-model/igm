@@ -1,6 +1,6 @@
 forward_model:
   Type: string
-  Description: "Name of the forward-dynamics process module (any igm.processes.<name> exposing initialize/update)."
+  Description: "Name of the forward-dynamics process module (any `igm.processes.<name>` exposing `initialize` and `update`)."
   Units: dimless
 pre_processes:
   Type: list
@@ -33,7 +33,7 @@ time:
     Units: dimless
 steps:
   Type: list
-  Description: "List of inversion steps. Each step is an independent (residual, update, control) triple with optional modifiers (mask, cadence, smoother, bounds, geometry_policy). An empty list runs a pure forward simulation. Entry keys: `name`; `residual` {`kind`: linear | relative | log_ratio, `target` and `current` (state attributes, e.g. usurf_obs and usurf), `eps` (default 1e-3, relative and log_ratio only), `atol` and `rtol` (dead-zone tolerances, 0 = fit exactly)}; `update` {`kind`: additive (C + α·r·dt) | multiplicative (C·exp(α·r·dt)) | multiplicative_linear (C·(1 + α·r·dt)) | replace (α·r), `alpha`, optional `r_max` (clips r to [-r_max, r_max]), `apply`: per_step (dt = state.dt) | per_application (dt = 1; default when cadence > 0)}; `control` {`field` (e.g. smb, tau_ref, topg, thk, usurf), optional `bounds` [lo, hi], `floor_at` / `ceil_at` (per-pixel max/min against a state attribute, e.g. floor_at: topg), `outside_mask` (value written where the mask is false)}; optional `mask` (state attribute or null), `cadence` (y, 0 = every iteration), `start_time`, `end_time`, `smoother` {`sigma` (0 disables), `mask_aware` (default true)}, `geometry_policy` (none | recompute_usurf | recompute_topg) and `shares_residual_with` (name of another step)."
+  Description: "List of relaxation steps, each a `residual`, an `update` law and a `control` field, with optional modifiers (see the module documentation). An empty list runs a pure forward simulation."
   Units: dimless
 outputs:
   misfits:

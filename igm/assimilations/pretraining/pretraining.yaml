@@ -1,4 +1,4 @@
-description: Pre-train an ice flow emulator on a catalogue of synthetic glaciers
+description: Pretrain an ice-flow emulator on a catalog of synthetic glaciers
 category: assimilations
 type: core #  `core`, `community`, `experimental`, or `deprecated`
 authors: [Sebastian Rosier]  # REVIEW: confirm / add co-authors

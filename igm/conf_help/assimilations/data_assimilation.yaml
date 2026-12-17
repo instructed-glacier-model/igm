@@ -16,7 +16,7 @@ variables:
   Units: dimless
 optimizer:
   Type: string
-  Description: "Reserved field for optimizer selection at the top level; currently not read by the code — the active method is set by `optimization.method`."
+  Description: "Reserved field for optimizer selection at the top level; currently not read by the code; the active method is set by `optimization.method`."
   Units: dimless
 optimization:
   nbitmin:
@@ -45,7 +45,7 @@ optimization:
     Units: dimless
   sole_mask:
     Type: boolean
-    Description: "Restrict gradient updates to the ice-covered area only, preventing changes to controls outside the glacier mask."
+    Description: "Take the smoothness penalties of the controls between cells inside the glacier mask `icemaskobs` only."
     Units: dimless
   retrain_iceflow_model:
     Type: boolean
@@ -61,7 +61,7 @@ optimization:
     Units: dimless
   obstacle_constraint:
     Type: list
-    Description: "Actions to apply obstacle constraints, either reproject or penalty or both (current default)"
+    Description: "How the thickness is kept non-negative: `reproject` (set to zero after each update, default), `penalty` (a cost term), or both."
     Units: dimless
   optimizer_clipnorm:
     Type: float
@@ -81,15 +81,15 @@ optimization:
     Units: dimless
   patch_size:
     Type: integer
-    Description: "Patch-wise (out-of-core) inversion: when the grid exceeds patch_size in any dimension, the gradient tape runs on overlapping windows of patch_size + 2*patch_halo and only the halo-stripped core of each window gradient is kept, bounding peak GPU memory by the window size. 0 disables (always full-grid tape). Grids <= patch_size take the unchanged full-grid path."
-    Units: gridpoint
+    Description: "Grids larger than `patch_size` in either dimension are inverted window by window, on windows of `patch_size` + 2 `patch_halo` cells, which bounds the GPU memory; 0 always uses the full grid."
+    Units: grid cells
   patch_halo:
     Type: integer
     Description: "Halo width of the patch-wise inversion windows; must exceed the iceflow emulator receptive-field radius so that halo-stripped window gradients equal the full-grid gradient."
-    Units: gridpoint
+    Units: grid cells
   relaxation_freq:
     Type: integer
-    Description: "If > 0, also apply the nb_relaxation_steps relaxation every relaxation_freq optimization iterations (interleaved), so the optimizer can re-compensate the misfit after each physical projection. 0 = terminal-only (legacy). Requires the thk process group to be loaded."
+    Description: "If > 0, also apply the `nb_relaxation_steps` relaxation every `relaxation_freq` iterations, so that the optimizer can compensate the misfit; 0 applies it after the last iteration only. Needs the `thk` process."
     Units: dimless
   patience:
     Type: integer
@@ -114,7 +114,7 @@ regularization:
     Units: dimless
   thk_1st_der_disc_version:
     Type: string
-    Description: "Discretization scheme for the first-derivative regularization term (e.g., `new` or `old`)."
+    Description: "Discretization scheme for the first-derivative regularization term (e.g. `new` or `old`)."
     Units: dimless
   abl_acc_balance:
     Type: float
@@ -122,7 +122,7 @@ regularization:
     Units: dimless
   smooth_anisotropy_var:
     Type: string
-    Description: "Variable used to define the anisotropy direction for smoothing regularization (e.g., `vel`)."
+    Description: "Variable used to define the anisotropy direction for smoothing regularization (e.g. `vel`)."
     Units: dimless
   slidingco:
     Type: float
@@ -187,11 +187,11 @@ fitting:
     Units: m
   velsurfobs_std:
     Type: float
-    Description: "Confidence/STD of the surface ice velocities as input data for the optimization (if 0, velsurfobs_std field must be given)"
+    Description: "Standard deviation of the surface velocity observations, a scalar."
     Units: m y^{-1}
   thkobs_std:
     Type: float
-    Description: "Confidence/STD of the ice thickness profiles (unless given)."
+    Description: "Standard deviation of the ice thickness observations, a scalar."
     Units: m
   thkprior_scale:
     Type: float
@@ -203,8 +203,8 @@ fitting:
     Units: m
   divfluxobs_std:
     Type: float
-    Description: "Confidence/STD of the flux divergence as input data for the optimization (if 0, divfluxobs_std field must be given)"
-    Units: TBD
+    Description: "Standard deviation of the flux divergence, a scalar."
+    Units: m y^{-1}
   volobsprop_std:
     Type: float
     Description: "Proportional standard deviation of the target volume observation; scales the volume misfit cost term relative to the target volume (lower = stronger constraint)."
@@ -223,7 +223,7 @@ fitting:
     Units: dimless
   include_low_speed_term:
     Type: boolean
-    Description: "Add a cost term that penalizes unrealistically low surface velocities in glacierized areas."
+    Description: "Add the logarithmic velocity misfit of Morlighem et al. (2013), log((|u| + 1) / (|u_obs| + 1))^2, which weighs the slow areas more."
     Units: dimless
   velsurfobs_thr:
     Type: float
@@ -231,12 +231,12 @@ fitting:
     Units: m y^{-1}
   log_slidingco:
     Type: boolean
-    Description: "Optimize the log of the sliding coefficient instead of the slidingco itself"
+    Description: "Optimize the square root of the friction `tau_ref` (scaled) instead of `tau_ref` itself, which keeps it positive."
     Units: dimless
 divflux:
   method:
     Type: string
-    Description: "Compute the divergence of the flux using the upwind or centered method, for the divfluxfcz cost; divfluxobs, divfluxpen and the saved divflux diagnostic always use the forward transport operator (slope limiter)."
+    Description: "Scheme of the flux divergence in the `divfluxfcz` cost: `upwind` or `centered`. The other divflux costs and the saved `divflux` use the slope-limited scheme of the thickness transport."
     Units: dimless
   force_zero_sum:
     Type: boolean
@@ -278,7 +278,7 @@ output:
     Units: dimless
   plot2d:
     Type: boolean
-    Description: "Save 2D inversion plots at each output step."
+    Description: "Save 2D plots of the inversion every `output.freq` iterations."
     Units: dimless
   save_result_in_ncdf:
     Type: file path
@@ -308,4 +308,4 @@ cook:
   vol_std:
     Type: float
     Description: "Confidence/STD of the volume estimates from volume-area scaling."
-    Units: TBD
+    Units: km^{3}

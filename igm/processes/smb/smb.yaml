@@ -1,4 +1,4 @@
-description: Unified surface mass balance module — dispatches to simple, oggm, or accpdd based on the `method` parameter
+description: Surface mass balance from the method simple, oggm or accpdd
 category: atmosphere
 type: core #  `core`, `community`, `experimental`, or `deprecated`
 authors: [Guillaume Jouvet, Fabien Maussion]

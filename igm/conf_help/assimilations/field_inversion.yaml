@@ -5,7 +5,7 @@ use_existing_thk:
 optimization:
   minimizer_patience:
     Type: integer
-    Description: "Number of iterations without improvement before the inner data-assimilation minimizer stops early (0 = disabled)."
+    Description: "Number of iterations without improvement after which the minimizer stops (0 stops at the first iteration without improvement)."
     Units: dimless
   retrain_lr:
     Type: float
@@ -41,7 +41,7 @@ optimization:
     Units: dimless
   replay_data_dir:
     Type: string
-    Description: "Path to the TFRecord dataset used for replay during network retraining."
+    Description: "Path to the TFRecord dataset used for replay during network retraining, relative to the run folder (give an absolute path)."
     Units: dimless
   replay_batch_size:
     Type: integer
@@ -83,7 +83,7 @@ variables:
 objective:
   misfit:
     Type: list
-    Description: "List of data-misfit terms; each matches modelled fields against observations with a given error model and standard deviation."
+    Description: "List of data-misfit terms; each matches modeled fields against observations with a given error model and standard deviation."
     Units: dimless
   regularization:
     Type: list

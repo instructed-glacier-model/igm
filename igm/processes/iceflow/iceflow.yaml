@@ -1,4 +1,4 @@
-description: Compute 3D ice velocities — direct solver or neural-network emulator
+description: Compute 3D ice velocities with a neural-network emulator or a classical solver
 category: cryosphere
 type: core #  `core`, `community`, `experimental`, or `deprecated`
 authors: [Guillaume Jouvet, Thomas Gregov, Brandon Finley, Sebastian Rosier, Claire-Mathile Stücki]

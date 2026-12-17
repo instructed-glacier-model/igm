@@ -1,4 +1,4 @@
-description: Interpolate two climate snapshots using a glacial index for palaeo-glacier modelling
+description: Interpolate two climate snapshots using a glacial index for paleo-glacier modeling
 category: atmosphere
 type: deprecated #  `core`, `community`, `experimental`, or `deprecated`
 authors: [Guillaume Jouvet]

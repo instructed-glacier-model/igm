@@ -8,7 +8,7 @@ folder_data:
   Units: dimless
 logging_file:
   Type: string
-  Description: "Path to a file for logging output. Leave empty to log to stdout only."
+  Description: "Not used at present (see `logging`)."
   Units: dimless
 logging:
   Type: boolean
@@ -33,11 +33,11 @@ hardware:
     Units: dimless
   strategy:
     Type: string
-    Description: "TensorFlow distribution strategy (`none`, `mirrored`, etc.)."
+    Description: "Not used at present: IGM runs on one device."
     Units: dimless
   profile:
     Type: boolean
-    Description: "Enable TensorFlow profiling for performance analysis."
+    Description: "Mark the update of each module with an NVTX range, synchronizing the device around it, for a timeline in NVIDIA Nsight Systems; needs the `nvtx` package."
     Units: dimless
 print_params:
   Type: boolean
@@ -61,25 +61,25 @@ check_compat_params:
   Units: dimless
 check_module_needs:
   Type: boolean
-  Description: "If True, check right after init that the variables each module declares in `needs` exist on state. Off by default: a variable produced during update rather than at init would fail the check."
+  Description: "If true, check after initialization that the variables each module declares in `needs` exist on the state. Off by default, as a variable created at the first update would fail the check."
   Units: dimless
 aliases:
   builtin:
     Type: list
-    Description: "Built-in alias sets to load ('descriptive', 'pism'). Empty by default — no aliases are active unless explicitly listed."
+    Description: "Built-in alias sets to load ('descriptive', 'pism'). Empty by default: no aliases are active unless explicitly listed."
     Units: dimless
   extra_files:
     Type: list
-    Description: "Paths to custom alias YAML files (alias_name: canonical_name pairs). Resolved relative to the working directory."
+    Description: "Paths to custom alias YAML files (alias_name: canonical_name pairs). Relative to the run folder, in which IGM runs: give absolute paths."
     Units: dimless
 structure:
   root_foldername:
     Type: string
-    Description: "Root folder for custom modules, relative to the working directory."
+    Description: "Root folder of the user modules, relative to the folder where IGM is launched."
     Units: dimless
   conf_foldername:
     Type: string
-    Description: "Sub-folder inside the root folder containing Hydra configuration stubs."
+    Description: "Not used at present: the parameter files of user modules are in `user/conf`."
     Units: dimless
   code_foldername:
     Type: string

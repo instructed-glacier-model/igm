@@ -13,12 +13,12 @@ save:
 cfl:
   Type: float or [[t, cfl], ...]
   Units: dimless
-  Description: "CFL condition for time stepping (0 or less: no CFL condition). Either a number, or a piecewise-constant schedule over model time [[t_0, cfl_0], [t_1, cfl_1], ...] with strictly increasing t_k (years, as start) and positive cfl_k: cfl_k applies from t_k on, and cfl_0 also before t_0."
+  Description: "CFL number of the time step (0 or less: no CFL condition). A number, or a schedule `[[t_0, c_0], [t_1, c_1], ...]` over model time: c_k applies from t_k on, and c_0 before t_0."
 step_max:
   Type: float or [[t, step], ...]
   Units: y
-  Description: "Maximum time step allowed. Either a number, or a piecewise-constant schedule over model time [[t_0, s_0], [t_1, s_1], ...] with strictly increasing t_k (years, as start) and positive s_k: s_k applies from t_k on, and s_0 also before t_0. For example [[0.0, 0.01], [50.0, 0.1]] limits the time step to 0.01 y during the first 50 years, then to 0.1 y."
+  Description: "Maximum time step. A number, or a schedule `[[t_0, s_0], [t_1, s_1], ...]` over model time: s_k applies from t_k on, and s_0 before t_0."
 cfl_percentile:
   Type: float
   Units: "%"
-  Description: "Percentile of |velocity| used in the CFL condition in place of the maximum (100 = exact maximum, default). Values below 100 ignore the fastest (100 - p)% of grid cells, so that a few outlier cells do not collapse the time step; the CFL guarantee then no longer holds in those cells. The percentile is taken over the active cells of `thk` when `thk.domain.constraints` is set, otherwise over all grid cells, ice-free cells included."
+  Description: "Percentile of the speed used in the CFL condition instead of the maximum (100: the maximum). Below 100, the fastest cells are ignored, and the CFL condition no longer holds there."

@@ -1,7 +1,7 @@
 mode:
   Type: string
   Units: dimless
-  Description: "Closure used to compute `state.effective_pressure` (MPa). One of: `constant_one` (N = 1 MPa everywhere; with the Budd law and `N_ref` = 1 this gives Weertman-like sliding), `percentage` (N = (1 - percentage) * rho_ice * g * h), `ocean_connected` (N = rho_ice*g*h - rho_water*g*max(water_level - topg, 0); requires `state.water_level`), `from_input` (leave `state.effective_pressure` as already loaded from the input data), or `till_storage` (till hydrology as in [@Bueler2015]: evolves `state.h_water_till` each time step via the Tulaczyk (2000) ODE, then derives N from saturation; requires `enthalpy` to run before `subglacial_hydrology`; the `till_storage.*` parameters are used only in this mode)."
+  Description: "How the effective pressure N is computed: `ocean_connected` (overburden minus the hydrostatic water pressure at the bed), `percentage` (a fraction of the overburden), `constant_one` (1 MPa), `from_input` (as loaded) or `till_storage` (till hydrology, [@Bueler2015])."
 percentage:
   Type: float
   Units: dimless
@@ -9,24 +9,24 @@ percentage:
 N_min:
   Type: float
   Units: MPa
-  Description: "Lower floor applied to N after the chosen formula (default 1.0e-3 MPa = 1 kPa) to avoid the singularity in the Budd / Coulomb sliding cost. Applied only in the closed-form modes (`constant_one`, `percentage`, `ocean_connected`)."
+  Description: "Floor on N, avoiding the singularity of the Budd and Coulomb sliding laws; applied only in the modes `constant_one`, `percentage` and `ocean_connected`."
 till_storage:
   h_water_till_max:
     Type: float
     Units: m
-    Description: "Maximum till water layer thickness (capacity). Till saturation s = h_water_till / h_water_till_max drives the Tulaczyk effective-pressure parameterisation. The till is saturated (h_water_till = h_water_till_max) under floating ice and ice-free ocean, as in PISM."
+    Description: "Till water capacity: the saturation `h_water_till` / `h_water_till_max` sets N (Tulaczyk). The till is saturated under floating ice and ice-free ocean, as in PISM."
   drainage_rate:
     Type: float
-    Units: m/yr
+    Units: m yr^{-1}
     Description: "Constant basal drainage rate to the groundwater system, subtracted at every time step. Set to 0 to disable drainage."
   water_density:
     Type: float
-    Units: kg m^-3
-    Description: "Density of liquid water used to convert basal melt rate (m ice/yr) to a water-equivalent volume flux."
+    Units: kg m^{-3}
+    Description: "Density of liquid water used to convert basal melt rate (m ice eq. yr^{-1}) to a water-equivalent volume flux."
   N_ref:
     Type: float
     Units: MPa
-    Description: "Reference effective pressure in the Tulaczyk parameterisation (N = N_ref * (delta*p_ice/N_ref)^s * 10^((e_ref*(1-s))/C_c)). Legacy value is 1000 Pa = 1e-3 MPa."
+    Description: "Reference effective pressure in the Tulaczyk parameterization (`N = N_ref * (delta * p_ice / N_ref)^s * 10^(e_ref * (1 - s) / C_c)`). Legacy value is 1000 Pa = 1e-3 MPa."
   e_ref:
     Type: float
     Units: dimless

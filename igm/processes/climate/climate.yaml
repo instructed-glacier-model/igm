@@ -1,4 +1,4 @@
-description: Unified climate module — dispatches to simple, oggm, glacialindex, or station based on the `method` parameter
+description: Climate forcing (air temperature and precipitation) from the method simple, oggm, glacialindex or station
 category: atmosphere
 type: core #  `core`, `community`, `experimental`, or `deprecated`
 authors: [Guillaume Jouvet, Tancrède Leger]

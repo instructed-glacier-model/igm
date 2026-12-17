@@ -1,11 +1,11 @@
 cst:
   Type: float
   Units: m^{1-exp} yr^{exp-1}
-  Description: "Erosion multiplicative factor, here taken from [@Herman2015]."
+  Description: "Erosion multiplicative factor, here taken from Herman et al. (2015)."
 exp:
   Type: float
   Units: dimless
-  Description: "Erosion exponent factor, here taken from [@Herman2015]."
+  Description: "Erosion exponent factor, here taken from Herman et al. (2015)."
 update_freq:
   Type: float
   Units: y

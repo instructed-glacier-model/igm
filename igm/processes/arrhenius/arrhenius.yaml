@@ -1,4 +1,4 @@
-description: Compute the vertically-averaged Arrhenius rate factor from ice temperature and water content
+description: Compute the vertically averaged Arrhenius rate factor from ice temperature and water content
 category: cryosphere
 type: core #  `core`, `community`, `experimental`, or `deprecated`
 authors: [Guillaume Jouvet, Thomas Gregov]

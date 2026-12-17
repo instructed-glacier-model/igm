@@ -1,7 +1,7 @@
 type:
   Type: string
   Units: dimless
-  Description: "Type of input: 'netcdf' loads the file `filename`; 'tif' loads every GeoTIFF file (.tif or .tiff) of the data folder, each as the field named after its file. All the GeoTIFF files must share one grid."
+  Description: "Input format: `netcdf` loads the file `filename`; `tif` loads every GeoTIFF file of the data folder as the field named after the file, all on one grid."
 filename:
   Type: string
   Units: dimless
@@ -9,12 +9,12 @@ filename:
 time:
   Type: float | null
   Units: yr
-  Description: "Time record to load from a NetCDF file with a time dimension, such as the output of a previous run (a restart). When null, use processes.time.start if the time module is used, otherwise the first record. Only this record is read."
+  Description: "Time record to read from a NetCDF file with a time dimension, e.g. to restart a run. `null`: `processes.time.start` if set, otherwise the first record."
 coarsening:
   boundary:
     Type: string
     Units: dimless
-    Description: "What to do when the grid size is not a multiple of `ratio`: 'trim' drops the cells left over, 'exact' raises an error, 'pad' averages them in a last, smaller block (whose centre is then off the regular grid)."
+    Description: "When the grid size is not a multiple of `ratio`: `trim` drops the cells left over, `exact` raises an error, `pad` averages them in a smaller last block."
   ratio:
     Type: integer
     Units: dimless
@@ -23,19 +23,19 @@ crop:
   xmin:
     Type: float
     Units: m
-    Description: "X left bound of the cropped grid; null leaves this side uncropped."
+    Description: "X left bound of the cropped grid; `null` leaves this side uncropped."
   xmax:
     Type: float
     Units: m
-    Description: "X right bound of the cropped grid; null leaves this side uncropped."
+    Description: "X right bound of the cropped grid; `null` leaves this side uncropped."
   ymin:
     Type: float
     Units: m
-    Description: "Y bottom bound of the cropped grid; null leaves this side uncropped."
+    Description: "Y bottom bound of the cropped grid; `null` leaves this side uncropped."
   ymax:
     Type: float
     Units: m
-    Description: "Y top bound of the cropped grid; null leaves this side uncropped."
+    Description: "Y top bound of the cropped grid; `null` leaves this side uncropped."
 icemask:
   include:
     Type: boolean
@@ -53,7 +53,7 @@ water_level:
   include:
     Type: boolean
     Units: dimless
-    Description: "If True, fill `state.water_level` with the uniform `value` (a sea or lake level). If False (default), the domain has no ocean: `state.water_level` is filled with the \"no ocean\" level (-1e6 m), so nothing floats and lsurf = topg (right for mountain glaciers and for sub-zero synthetic beds such as ISMIP-HOM). A `water_level` variable in the input file takes precedence over both. With an ocean, also list water_level in processes.iceflow.inputs."
+    Description: "If true, `water_level` is the uniform `value`; if false, the domain has no ocean (`water_level` = -1e6 m) and all ice is grounded. A `water_level` field in the inputs takes precedence."
   value:
     Type: float
     Units: m

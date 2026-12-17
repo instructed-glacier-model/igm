@@ -17,4 +17,4 @@ var:
 var_max:
   Type: float
   Units: units of var
-  Description: "Upper bound of the colour scale of var."
+  Description: "Upper bound of the color scale of var."

@@ -1,4 +1,4 @@
-description: Track a passive scalar (e.g. sediment, tracer) transported through the ice
+description: Render a synthetic RGB image of the land surface from the model state with a pretrained Pix2PixHD network
 category: misc
 type: community #  `core`, `community`, `experimental`, or `deprecated`
 authors: [Brandon Finley]

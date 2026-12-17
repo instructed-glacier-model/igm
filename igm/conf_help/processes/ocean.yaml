@@ -1,20 +1,20 @@
 method:
   Type: string
   Units: dimless
-  Description: "Ocean forcing to use: `profile` (horizontally uniform, piecewise-linear T(z) and S(z)) or `fields` (2-D fields provided by an input module, e.g. as variables of the `load_ncdf` input file)."
+  Description: "Ocean forcing to use: `profile` (horizontally uniform, piecewise-linear T(z) and S(z)) or `fields` (2-D fields provided by an input module, e.g. as variables of the input file of `local`)."
 freezing_point:
   lambda1:
     Type: float
     Units: °C (g kg^{-1})^{-1}
-    Description: "Salinity coefficient of the linearised freezing point T_f = lambda1 S + lambda2 + lambda3 z. The defaults of the three coefficients are the ISOMIP+ values (Asay-Davis et al., 2016)."
+    Description: "Salinity coefficient of the linearized freezing point T_f = lambda1 S + lambda2 + lambda3 z. The defaults of the three coefficients are the ISOMIP+ values (Asay-Davis et al., 2016)."
   lambda2:
     Type: float
     Units: °C
-    Description: "Constant of the linearised freezing point."
+    Description: "Constant of the linearized freezing point."
   lambda3:
     Type: float
     Units: °C m^{-1}
-    Description: "Depth coefficient of the linearised freezing point, with z the depth relative to the water level (negative below it)."
+    Description: "Depth coefficient of the linearized freezing point, with z the depth relative to the water level (negative below it)."
 anomaly_array:
   Type: list
   Units: yr, °C
@@ -23,7 +23,7 @@ profile:
   array:
     Type: list
     Units: m, °C, g kg^{-1}
-    Description: "Rows [z, temp, salinity] after a header row, with z the depth relative to the water level (negative below it). Interpolated linearly in depth and held constant outside the listed depths. The default is the ISOMIP+ WARM profile (Asay-Davis et al., 2016); the ISOMIP+ COLD profile has the rows [0, -1.9, 33.8] and [-720, -1.9, 34.55]."
+    Description: "Rows `[z, temp, salinity]` after a header row, z being the depth relative to the water level (negative below). Default: ISOMIP+ WARM (Asay-Davis et al., 2016); COLD: `[0, -1.9, 33.8]`, `[-720, -1.9, 34.55]`."
 fields:
   temp:
     Type: string
@@ -36,7 +36,7 @@ fields:
   thermal_forcing:
     Type: string
     Units: dimless
-    Description: "Name of the state variable holding the thermal forcing (K), e.g. from ISMIP6. When set, the temperature is rebuilt as TF + T_f(S, z), so the published `ocean_thermal_forcing` equals it plus the anomaly. Exactly one of `temp` and `thermal_forcing` must be set."
+    Description: "Name of the state variable holding the thermal forcing (K), e.g. from ISMIP6; the temperature is then rebuilt as TF + T_f(S, z). Set exactly one of `temp` and `thermal_forcing`."
   salinity_ref:
     Type: float
     Units: g kg^{-1}

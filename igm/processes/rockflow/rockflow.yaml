@@ -1,4 +1,4 @@
-description: Simulate the transport of supraglacial and englacial debris coupled to ice flow
+description: Extend the velocity field to ice-free terrain, downslope at a constant speed, for particle tracking
 category: lithosphere
 type: community #  `core`, `community`, `experimental`, or `deprecated`
 authors: [Guillaume Jouvet]

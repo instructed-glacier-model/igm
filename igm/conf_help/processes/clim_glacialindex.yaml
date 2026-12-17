@@ -16,11 +16,11 @@ signal_file:
   Description: "Climate signal file for GI."
 vertical_lapse_rate_0:
   Type: float
-  Units: ^{\circ}C km^{-1}
+  Units: °C km^{-1}
   Description: "Vertical lapse rate for glacier index 0."
 vertical_lapse_rate_1:
   Type: float
-  Units: ^{\circ}C km^{-1}
+  Units: °C km^{-1}
   Description: "Vertical lapse rate for glacier index 1."
 temporal_resampling:
   Type: int

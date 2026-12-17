@@ -2,11 +2,11 @@ seeding:
   method:
     Type: string
     Units: dimless
-    Description: "Seeding method: `accumulation` (seed at the surface of the accumulation area, where thk > 1 m and smb > 0, every `frequency` years) or `all` (seed the whole ice volume in layers spaced by `height` at the first time step, then at the surface wherever the cumulated accumulation exceeds `height`)."
+    Description: "Seeding method: `accumulation` (surface of the accumulation area, every `frequency` years), `all` (whole ice volume at the first step, in layers `height` apart, then the surface) or `user` (`seeding_particles_user` of a user module `particles`)."
   frequency:
     Type: float
     Units: y
-    Description: "Frequency of seeding."
+    Description: "Period between two seedings."
   density:
     Type: float
     Units: dimless
@@ -49,4 +49,4 @@ output:
   add_fields:
     Type: list
     Units: dimless
-    Description: "Extra particle fields to track and write: `weight`, `englt` (englacial time, yr), `velmag` (3D speed, m yr^{-1})."
+    Description: "Extra particle fields to track: `weight`, `englt` (englacial time, yr), `velmag` (3D speed, m yr^{-1}). `write_vtp` saves them; the CSV trajectories do not."

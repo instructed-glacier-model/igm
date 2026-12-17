@@ -31,7 +31,7 @@ simple:
   prec_lapse_rate:
     Type: float
     Units: m^{-1}
-    Description: "Fractional change in precipitation per metre of elevation."
+    Description: "Fractional change in precipitation per meter of elevation."
   cosine_yearly_cycle_temp:
     Type: boolean
     Units: dimless
@@ -99,7 +99,7 @@ glacialindex:
   temporal_resampling:
     Type: integer
     Units: yr^{-1}
-    Description: "Number of samples per year used to represent the seasonal cycle: the monthly fields of the climate files are linearly interpolated onto this many sub-annual steps (12 = monthly, 52 = weekly). Independent of update_freq, which only sets how often (in years) the climate is recomputed. Must be >= the number of time records in the climate files. Memory grows linearly with it (52 uses ~4x the memory of 12)."
+    Description: "Steps per year of the seasonal cycle: the monthly climate fields are interpolated linearly to this many steps (12: monthly, 52: weekly), at least the number of records. Memory grows with it."
 station:
   Description: "Synthetic climate built from a reference precipitation station, an adiabatic lapse rate and an optional time series of offsets."
   update_freq:
@@ -129,7 +129,7 @@ station:
   reference_precipitation:
     Type: float
     Units: mm yr^{-1} w.e.
-    Description: "Mean cumulative annual precipitation (in mm yr-1 water equivalent) where it is known (e.g. a weather station)"
+    Description: "Mean cumulative annual precipitation (in mm yr^{-1} water equivalent) where it is known (e.g. a weather station)"
   min_precipitation_allowed:
     Type: float
     Units: mm yr^{-1} w.e.
@@ -137,7 +137,7 @@ station:
   cosine_yearly_cycle_temp:
     Type: boolean
     Units: dimless
-    Description: "Keep the temperature constant throughout the year ('False'), or create an idealised seasonal sinusoidal signal of temperature change ('True')"
+    Description: "Keep the temperature constant throughout the year ('False'), or create an idealized seasonal sinusoidal signal of temperature change ('True')"
   cosine_yearly_cycle_amplitude:
     Type: float
     Units: °C or K
@@ -157,4 +157,4 @@ station:
   climate_change_array:
     Type: list
     Units: dimless
-    Description: "Time-dependent parameters for temperature offsets (in °C of change) and precipitation offsets (in % of the original precip field, i.e. '100' means no change, '110' means +10% precip). Array structure: [time, temperature_offset, precip_offset]"
+    Description: "Rows `[time, temperature_offset, precip_offset]` after a header row: the temperature offset in °C and the precipitation in % of the original field (100: no change)."

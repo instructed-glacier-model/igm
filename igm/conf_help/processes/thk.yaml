@@ -1,25 +1,25 @@
 scheme:
   Type: string
   Units: dimless
-  Description: "Thickness transport backend: `explicit` is the production-default slope-limited forward-Euler method; `ffsl` is conservative monotone flux-form semi-Lagrangian transport with arbitrary-CFL swept fluxes; `implicit` is the diffusive 2-D first-order-upwind theta method solved by matrix-free, Jacobi-preconditioned BiCGSTAB; `implicit_x` solves independent x-flowlines directly with one batched tridiagonal solve and no y transport; `adi` is the experimental second-order Peaceman-Rachford alternating-direction method. A front backend may compose with or explicitly replace transport."
+  Description: "Transport scheme: `explicit` (slope-limited forward Euler), `ffsl` (flux-form semi-Lagrangian), `implicit` (theta method, BiCGSTAB), `implicit_x` (x-flowlines only, no y transport) or `adi` (experimental alternating-direction method)."
 domain:
   constraints:
     Type: list
     Units: dimless
-    Description: "Active-cell constraints intersected before thickness transport. Each entry has a `method`: `grounded` recomputes flotation from live geometry; `initial_ice` retains cells above its optional `min_thickness` at initialization; `interior` retains the four-neighbour interior of a named state `field`; `state_mask` uses a named state `field` directly. An empty list evolves the full grid. Internal active/inactive faces carry zero flux, and inactive thickness is held fixed."
+    Description: "List of active-cell constraints, each with a `method`: `grounded`, `initial_ice` (option `min_thickness`), `interior` or `state_mask` (option `field`). Inactive cells keep their thickness; an empty list evolves the full grid."
 remove_rigid_body_modes:
   Type: boolean
   Units: dimless
-  Description: "If true, ice without a mechanical anchor to grounded ice is removed after every thickness update (and once at initialization). Floating ice must belong to full Q1 cells connected through cell edges to a full cell with a grounded corner; otherwise it can translate or rotate freely, so its velocity is not determined by the force balance and exact solves return arbitrary speeds that throttle the CFL step. Grounded ice is never removed. With a calving front, nodes edge-adjacent to anchored ice (just filled, waiting for their neighbours to form full cells) are kept, the partial-cell reservoir Href is kept only next to the remaining ice, and the removed ice is added to calved_thk."
+  Description: "If true, remove after every step, and at initialization, the floating ice not anchored to grounded ice, whose velocity the force balance leaves undetermined; with a calving front, it goes to `calved_thk`."
 boundary:
   left:
     Type: string
     Units: dimless
-    Description: "Transport boundary at the left x side: `zero` (alias `open`) assumes zero exterior ice and permits outflow; `symmetric` (aliases `closed`, `no_flux`, `reflective`) imposes zero normal mass flux; `dirichlet` (alias `inflow`) holds the exterior thickness at the initial thickness of the edge cells, so ice enters with the edge velocity; `periodic` connects to the right side and requires boundary.right=periodic. Explicit and the calving fronts support zero, symmetric and dirichlet; implicit_x supports zero and symmetric in x; FFSL and implicit support zero, symmetric and periodic."
+    Description: "Transport boundary at the left x side: `zero` (alias `open`): no ice outside; `symmetric` (aliases `closed`, `no_flux`, `reflective`): no flux; `dirichlet` (alias `inflow`): initial edge thickness outside; `periodic`: with `right` periodic too."
   right:
     Type: string
     Units: dimless
-    Description: "Transport boundary at the right x side, with the same choices as boundary.left. This may differ from the left side except that periodic boundaries must be paired."
+    Description: "Transport boundary at the right x side, with the same choices as `boundary.left`. This may differ from the left side except that periodic boundaries must be paired."
   top:
     Type: string
     Units: dimless
@@ -32,44 +32,44 @@ ffsl:
   max_deformation:
     Type: float
     Units: dimless
-    Description: "Maximum velocity-deformation number per internal FFSL step. Internal substeps are based on dt times an upper bound for the velocity-gradient norm, not on uniform-translation CFL; the default 0.5 preserves ordered departure faces and monotonicity."
+    Description: "Maximum velocity-deformation number per internal FFSL substep; the default 0.5 keeps the departure faces ordered and the scheme monotone."
   max_substeps:
     Type: integer
     Units: dimless
-    Description: "Maximum number of deformation-controlled FFSL substeps per outer thickness step. If this safety limit is reached, state.ffsl_substep_limit_reached is true and state.ffsl_required_substeps reports the uncapped request."
+    Description: "Maximum number of deformation-controlled FFSL substeps per outer thickness step. If this safety limit is reached, `state.ffsl_substep_limit_reached` is true and `state.ffsl_required_substeps` reports the uncapped request."
   limit_policy:
     Type: string
     Units: dimless
-    Description: "Action when FFSL requires more than max_substeps: `stop` retains the old thickness, sets state.thk_step_accepted=false, and stops the run without a host synchronization; `accept` applies the capped step."
+    Description: "Action when FFSL requires more than `max_substeps`: `stop` retains the old thickness, sets `state.thk_step_accepted` to false and stops the run; `accept` applies the capped step."
 implicit:
   theta:
     Type: float
     Units: dimless
-    Description: "Theta-method weight in [0.5, 1.0] for `implicit` and `implicit_x`. The default 1.0 is backward Euler; 0.5 is Crank-Nicolson."
+    Description: "Theta-method weight in [0.5, 1.0] for `implicit` and `implicit_x`. The default 1.0 is backward Euler; 0.5 is Crank–Nicolson."
   solver:
     tol:
       Type: float
       Units: dimless
-      Description: "Requested relative residual tolerance for the implicit BiCGSTAB solve. The effective tolerance includes a small roundoff floor proportional to machine epsilon times the largest operator diagonal; use float64 when a tighter high-CFL solve is required. Used only with scheme: implicit."
+      Description: "Relative residual tolerance of the BiCGSTAB solve, plus a roundoff floor (use float64 for tighter high-CFL solves). Used only with `scheme: implicit`."
     max_iter:
       Type: integer
       Units: dimless
-      Description: "Maximum number of implicit BiCGSTAB iterations per thickness step. Used only with scheme: implicit."
+      Description: "Maximum number of implicit BiCGSTAB iterations per thickness step. Used only with `scheme: implicit`."
     max_restarts:
       Type: integer
       Units: dimless
-      Description: "Maximum low-memory BiCGSTAB residual-replacement restarts after numerical breakdown or recursive-residual drift. Used only with scheme: implicit."
+      Description: "Maximum low-memory BiCGSTAB residual-replacement restarts after numerical breakdown or recursive-residual drift. Used only with `scheme: implicit`."
     failure_policy:
       Type: string
       Units: dimless
-      Description: "Action when the implicit solver does not converge: `stop` retains the old thickness, sets state.thk_step_accepted=false, and stops the run without a host synchronization; `accept` uses the best available iterate. Used only with scheme: implicit."
+      Description: "Action when the implicit solver does not converge: `stop` retains the old thickness, sets `state.thk_step_accepted` to false and stops the run; `accept` uses the best iterate. Used only with `scheme: implicit`."
 slope_type:
   Type: string
   Units: dimless
   Description: "Type of slope limiter for the explicit ice-thickness equation (`godunov`, `minmod`, or `superbee`). The FFSL scheme requires its monotone Superbee reconstruction."
 divflux_smooth_sigma:
   Type: float
-  Units: cells
+  Units: grid cells
   Description: "If > 0, Gaussian-filter the staggered fluxes Qx/Qy (std in grid cells) before taking the divergence in the explicit thickness transport. The filtered flux remains conservative; 0 disables filtering."
 ratio_density:
   Type: float
@@ -79,15 +79,15 @@ front:
   method:
     Type: string
     Units: dimless
-    Description: "Calving front of marine (and lake) termini: `none` leaves the front to the thickness transport (ice advected into an ice-free cell spreads over it); `sub_grid` tracks the front at sub-grid scale from the volume of the partial cells (Albrecht et al., 2011, as in PISM); `level_set` tracks it with a level-set function moving at u - (c + m_cf) n (after Bondzio et al., 2016), with the ice following it exactly. In both, thk is the physical thickness seen by the ice flow: a front cell joins the ice at the full thickness once its cell is full, so the stress-balance front is sharp on the boundary of full Q1 cells, while the partial cells keep their volume in Href. The calving rate c and the frontal melt m_cf come from the `calving_rate` process. Both methods require scheme: explicit and no active-domain constraints."
+    Description: "Calving front of marine and lake termini: `none` (left to the transport), `sub_grid` (tracked from the volume of the partial cells, as in PISM) or `level_set` (tracked by a level-set function). Needs `scheme: explicit`."
   first_order:
     Type: boolean
     Units: dimless
-    Description: "Use first-order upwind fluxes out of the cells next to the front, so that the flux into a partial cell is the ice-side flux u H (Albrecht et al., 2011, Eq. 2); the bulk keeps thk.slope_type."
+    Description: "Use first-order upwind fluxes out of the cells next to the front, so that the flux into a partial cell is the ice-side flux u H; the rest keeps `slope_type`."
   min_thickness:
     Type: float
     Units: m
-    Description: "Calve floating front cells thinner than this (the thickness rule of Albrecht et al., 2011, and PISM's thickness_calving); 0 disables it."
+    Description: "Calve floating front cells thinner than this (the thickness rule of Albrecht et al., 2011, and PISM's `thickness_calving`); 0 disables it."
   fixed:
     Type: boolean
     Units: dimless
@@ -95,26 +95,26 @@ front:
   threshold:
     Type: string
     Units: dimless
-    Description: "Thickness H_r a partial cell takes when it fills: `flux` gives it the thickness continuity gives to the ice entering it, the mean over its ice neighbours of H_n |u_n| / |u_p| with |u_p| the speed extrapolated linearly to the cell (exact for a steady spreading shelf, where u H is constant; the mean where the speed is uniform); `mean` is the mean of the neighbours (PISM), which on a front thinning downstream leaves a wall one cell thick that travels with the front (Albrecht et al., 2011, Sect. 3), a first-order error. Where the bed is above the neighbours' mean ice base, the cell is filled to their mean surface in both cases."
+    Description: "Thickness a partial cell takes when it fills: `flux`, from flux continuity with its ice neighbors, or `mean`, their mean thickness (as in PISM), which leaves a one-cell wall on a front thinning downstream."
   sub_grid:
     max_iterations:
       Type: integer
       Units: dimless
-      Description: "Passes redistributing the residual volume of partial cells that fill (PISM geometry.part_grid.max_iterations); what is left is kept in place."
+      Description: "Passes redistributing the residual volume of partial cells that fill (PISM `geometry.part_grid.max_iterations`); what is left is kept in place."
     residual:
       Type: string
       Units: dimless
-      Description: "Residual volume of a filled partial cell: `redistribute` it equally among its ice-free ocean neighbours (PISM), or `discard` it (Albrecht et al., 2011, variant 1), counted in calved_thk."
+      Description: "Residual volume of a filled partial cell: `redistribute` it equally among its ice-free ocean neighbors (PISM), or `discard` it (Albrecht et al., 2011, variant 1), counted in `calved_thk`."
   level_set:
     reinit_freq:
       Type: integer
       Units: steps
-      Description: "Re-distance the level-set function psi every N steps (0: never). The partial cells are frozen (the full and empty cells re-clamped after), so no fill fraction or mass changes; every step (the default) keeps the upwind front speed exact."
+      Description: "Re-distance the level-set function `psi` every N steps (0: never), without moving any ice; every step (the default) keeps the upwind front speed exact."
     reinit_iter:
       Type: integer
       Units: dimless
       Description: "Pseudo-time iterations of each re-distancing (Sussman et al., 1994)."
     band:
       Type: integer
-      Units: cells
+      Units: grid cells
       Description: "Cells beyond the ice where the ice velocity is extended for the level-set advection."

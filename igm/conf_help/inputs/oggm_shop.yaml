@@ -48,7 +48,7 @@ smooth_obs_vel:
   Units: dimless
 highres:
   Type: boolean
-  Description: "Use high resolution data."
+  Description: "Use the high-resolution glacier directories of OGGM (RGI 7.0 only)."
   Units: dimless
 OGGM_server_v7:
   Type: string

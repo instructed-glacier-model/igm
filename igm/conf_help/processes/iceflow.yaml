@@ -18,11 +18,11 @@ physics:
       Units: dimless
     use_subgrid_gl:
       Type: boolean
-      Description: "With use_mask_gr: true, weight the friction at each node by the grounded fraction of the area around it (grounding-line parameterization of CISM, Leguy et al., 2021), instead of zeroing it at floating nodes."
+      Description: "With `use_mask_gr: true`, weight the friction at each node by the grounded fraction of the area around it (CISM, Leguy et al., 2021), instead of zeroing it at floating nodes."
       Units: dimless
     tau_ref:
       Type: float
-      Description: "Initial value of the reference basal shear stress state.tau_ref, i.e. the basal shear stress at the sliding speed u_ref (used unless tau_ref is loaded from the inputs). The default 0.2154 MPa equals the former slidingco default 0.0464 times u_ref^(1/m), with u_ref = 100 m/yr and m = 3."
+      Description: "Uniform reference basal shear stress `tau_ref`, the basal shear stress at the sliding speed `u_ref`, used unless the inputs hold `tau_ref`."
       Units: MPa
     regularization:
       Type: float
@@ -51,15 +51,15 @@ physics:
     phi:
       Type: float
       Description: "Uniform friction angle (mohr_coulomb only). Used unless both bed_min and bed_max are finite."
-      Units: deg
+      Units: °
     phi_min:
       Type: float
       Description: "Friction angle at bed = bed_min (mohr_coulomb only)."
-      Units: deg
+      Units: °
     phi_max:
       Type: float
       Description: "Friction angle at bed = bed_max (mohr_coulomb only)."
-      Units: deg
+      Units: °
     bed_min:
       Type: float
       Description: "Lower bed elevation for friction-angle interpolation (mohr_coulomb only); NaN disables interpolation."
@@ -99,7 +99,7 @@ physics:
       Units: MPa^{-n} y^{-1}
     enhancement_factor:
       Type: float
-      Description: "Enhancement factor in Glen's flow law: prefactor multiplying the arrhenius factor."
+      Description: "Enhancement factor of Glen's flow law, multiplying the uniform `arrhenius` and the field of the `arrhenius` module; an `arrhenius` field of the inputs is used as it is."
       Units: dimless
     exponent:
       Type: float
@@ -107,8 +107,8 @@ physics:
       Units: dimless
     regularization:
       Type: float
-      Description: "Regularization parameter for Glen's flow law."
-      Units: dimless
+      Description: "Regularization of the effective strain rate in Glen's flow law, added to it in quadrature, so that the viscosity stays finite where the ice does not deform."
+      Units: y^{-1}
   thr_ice_thk:
     Type: float
     Description: "Minimal value for the ice thickness in the strain-rate computation."
@@ -123,7 +123,7 @@ physics:
     Units: dimless
   cf_eswn:
     Type: list
-    Description: "This forces calving front at the border of the domain in the side given in the list."
+    Description: "Sides of the domain open to the water, where the water pressure acts on a calving front: a list among `E`, `S`, `W` and `N` (e.g. `[E]`); empty (default) for none."
     Units: dimless
 numerics:
   precision:
@@ -148,7 +148,7 @@ numerics:
     Units: dimless
   basis_horizontal:
     Type: string
-    Description: "Integration rule of the energy in each cell: central (one point, the cheapest), q1, p1 or mac (no checkerboard modes with the direct solver)."
+    Description: "Integration rule of the energy in each cell: central (one point, the cheapest), q1, p1 or mac (no checkerboard modes with the classical solver)."
     Units: dimless
   basis_vertical:
     Type: string
@@ -160,25 +160,25 @@ mapping:
   Units: dimless
 bcs:
   Type: list
-  Description: "List of the applied boundary conditions: frozen_bed (no sliding), periodic_ns, periodic_we, their variants periodic_ns_global and periodic_we_global (for training on patches), no_inflow (no inflow across the borders of the domain) and dirichlet (the velocities of bc.dirichlet on the borders)."
+  Description: "Boundary conditions of the velocity: `frozen_bed` (no sliding), `periodic_ns`, `periodic_we` (and their `_global` variants, for training on patches), `no_inflow` (no inflow across the borders) and `dirichlet` (the velocities of `bc.dirichlet`)."
   Units: dimless
 bc:
   dirichlet:
     left:
       Type: float or [u, v]
-      Description: "Value enforced on the DOFs of the velocity at the left (west) border: a scalar sets both components, a pair [u, v] each one; null leaves the border free. Note that this sets the degrees of freedom, not the velocity field itself."
+      Description: "Velocity enforced on the left (west) border, on its degrees of freedom: a scalar sets both components, a pair `[u, v]` each one; `null` leaves the border free."
       Units: m y^{-1}
     right:
       Type: float or [u, v]
-      Description: "Value enforced on the DOFs of the velocity at the right (east) border: a scalar sets both components, a pair [u, v] each one; null leaves the border free. Note that this sets the degrees of freedom, not the velocity field itself."
+      Description: "Velocity enforced on the right (east) border, on its degrees of freedom: a scalar sets both components, a pair `[u, v]` each one; `null` leaves the border free."
       Units: m y^{-1}
     top:
       Type: float or [u, v]
-      Description: "Value enforced on the DOFs of the velocity at the top (north) border: a scalar sets both components, a pair [u, v] each one; null leaves the border free. Note that this sets the degrees of freedom, not the velocity field itself."
+      Description: "Velocity enforced on the top (north) border, on its degrees of freedom: a scalar sets both components, a pair `[u, v]` each one; `null` leaves the border free."
       Units: m y^{-1}
     bottom:
       Type: float or [u, v]
-      Description: "Value enforced on the DOFs of the velocity at the bottom (south) border: a scalar sets both components, a pair [u, v] each one; null leaves the border free. Note that this sets the degrees of freedom, not the velocity field itself."
+      Description: "Velocity enforced on the bottom (south) border, on its degrees of freedom: a scalar sets both components, a pair `[u, v]` each one; `null` leaves the border free."
       Units: m y^{-1}
 optimizer:
   Type: string
@@ -186,7 +186,7 @@ optimizer:
   Units: dimless
 nbit:
   Type: integer or [[t, n], ...]
-  Description: "Number of iterations done to solve the ice flow at each retrain. Either an integer, or a piecewise-constant schedule over model time [[t_0, n_0], [t_1, n_1], ...] with strictly increasing t_k (years, as time.start): n_k applies from t_k on, and n_0 also before t_0. For example [[0.0, 20], [1.0, 5]] trains 20 iterations per retrain during the first year, then 5. A value of 0 means no training at a retrain step."
+  Description: "Iterations to solve the ice flow at each retraining (0: none). A number, or a schedule `[[t_0, n_0], [t_1, n_1], ...]` over model time: n_k applies from t_k on, and n_0 before t_0."
   Units: dimless
 nbit_init:
   Type: integer
@@ -195,7 +195,7 @@ nbit_init:
 init_stop:
   enabled:
     Type: boolean
-    Description: "Stop the initial training of the network on its true error. At initialisation, the ice flow of the initial state is solved directly (identity mapping and cg_newton); every freq iterations of the initial training, the network's surface speed s is compared with the direct one s_ref, as the median of |s - s_ref| / (s_ref + speed_floor) over grounded and over floating ice. The training stops when both errors meet their targets at consecutive checks in a row, or when they stop improving (patience); nbit_init is the cap. Needs mapping=network and a single optimizer (not sequential); the warm-up steps are not affected. On GPU, enabling it changes the training at rounding level (XLA compiles the training step differently once the check waits for the weights), as another seed would; disabled, nothing changes."
+    Description: "Stop the initial training, at most `nbit_init` iterations, when the network's surface-speed error against a direct `cg_newton` solve of the initial state meets the targets or stops improving. Needs `mapping: network`, one optimizer and no `adaptive_patching`."
     Units: dimless
   target_grounded:
     Type: float
@@ -207,7 +207,7 @@ init_stop:
     Units: "%"
   consecutive:
     Type: integer
-    Description: "Number of checks in a row at which both targets must be met before the training stops. The error over floating ice can vary a lot from one check to the next, so a value above 1 (e.g. 3) avoids stopping on a lucky check."
+    Description: "Checks in a row at which both targets must be met before the training stops; above 1 (e.g. 3), it avoids stopping on a lucky check of the noisy floating-ice error."
     Units: dimless
   speed_floor:
     Type: float
@@ -219,7 +219,7 @@ init_stop:
     Units: dimless
   patience:
     Type: integer
-    Description: "Also stop when the error has not improved by more than min_gain over this many training iterations (0: never stop on a plateau). The error is max(grounded / target_grounded, floating / target_floating)."
+    Description: "Also stop when the error, max(grounded / `target_grounded`, floating / `target_floating`), has not improved by more than `min_gain` over this many iterations; 0: never stop on a plateau."
     Units: dimless
   min_gain:
     Type: float
@@ -236,7 +236,7 @@ init_stop:
       Units: m y^{-1}
     cg_tol:
       Type: float
-      Description: "Tolerance (relative residual) of the CG solve of each Newton step of the direct solve: an inexact Newton method. The other solver settings are those of cg_newton (preconditioner, hvp_mode, ...), which the network does not use; for a MOLHO basis with Nz = 2, preconditioner: barotropic_multigrid with hvp_mode: banded is much faster than the defaults."
+      Description: "Relative tolerance of the CG solve of each Newton step of the direct solve. The other settings are those of `cg_newton`: with MOLHO and `Nz` = 2, `barotropic_multigrid` and `hvp_mode: banded` are much faster."
       Units: dimless
     line_search:
       Type: string
@@ -244,7 +244,7 @@ init_stop:
       Units: dimless
     precision:
       Type: string
-      Description: "Floating-point precision of the direct solve (single or double); null uses numerics.precision. Use double when the network trains in single precision on large domains (about a million cells, e.g. a whole ice sheet): there, cg_newton in single precision makes no progress (CG stops at once, and the multigrid coarse operators lose positive definiteness). When it differs from numerics.precision the direct solve builds its own discretization constants and cost function in that precision; its surface speed is then compared in numerics.precision."
+      Description: "Precision of the direct solve, `single` or `double`; `null` uses `numerics.precision`. Use `double` with a single-precision network on large domains (about a million cells), where a single-precision `cg_newton` makes no progress."
       Units: dimless
   log:
     Type: string
@@ -256,11 +256,11 @@ init_stop:
     Units: dimless
 nbit_warmup:
   Type: integer
-  Description: "Number of iterations done for a warm-up period to solve the ice flow, allowing intense initial training."
+  Description: "Number of time steps after the first one at which the network is trained as at initialization (`nbit_init` iterations, `lr_init`), for an intense initial training; -1 (default) for none."
   Units: dimless
 retrain_freq:
   Type: integer or [[t, n], ...]
-  Description: "Frequency at which the ice flow is solved: every retrain_freq time steps (0 or less: never after the initial training). Either an integer, or a piecewise-constant schedule over model time [[t_0, n_0], [t_1, n_1], ...] as for nbit. For example [[0.0, 1], [50.0, 5]] retrains at every time step during the first 50 years, then every 5 time steps."
+  Description: "Solve the ice flow every `retrain_freq` time steps (0 or less: never after the initial training). A number, or a schedule over model time as for `nbit`."
   Units: dimless
 retrain_threshold:
   Type: float
@@ -274,7 +274,7 @@ newton:
 adam:
   lr:
     Type: float or [[t, lr], ...]
-    Description: "Learning rate for the Adam optimizer at each retrain. Either a number, or a piecewise-constant schedule over model time [[t_0, lr_0], [t_1, lr_1], ...] as for nbit."
+    Description: "Learning rate of the Adam optimizer at each retraining. A number, or a schedule over model time as for `nbit`."
     Units: dimless
   lr_init:
     Type: float
@@ -304,7 +304,7 @@ lbfgs:
 cg_newton:
   cg_tol:
     Type: float
-    Description: "Tolerance on the energy-norm residual of the CG linear solve; iteration continues while delta_new is greater than cg_tol squared times delta_0."
+    Description: "Relative tolerance of the CG solve of each Newton step: CG stops when the preconditioned residual norm, sqrt(r · M^-1 r), is below `cg_tol` times that of the gradient."
     Units: dimless
   warm_start:
     Type: boolean
@@ -312,15 +312,15 @@ cg_newton:
     Units: dimless
   cold_restart_interval:
     Type: float
-    Description: "Physical-time interval in years between zero-velocity restarts for identity/Newton-CG; zero disables restarts."
-    Units: years
+    Description: "Physical-time interval in years between zero-velocity restarts for identity/Newton–CG; zero disables restarts."
+    Units: yr
   cg_max_iter:
     Type: integer
-    Description: "Maximum number of conjugate-gradient iterations in the CG-Newton optimizer."
+    Description: "Maximum number of conjugate-gradient iterations in the Newton–CG optimizer."
     Units: dimless
   line_search_compile:
     Type: boolean
-    Description: "CG-Newton only. If true, run the selected line search as a reusable TensorFlow graph. If false, use the faster eager Armijo loop when line_search is armijo; Wolfe and Hager-Zhang remain compiled because they have no eager path. Both Armijo paths reuse the cost and directional derivative already computed at the current iterate."
+    Description: "If true, run the line search as a compiled TensorFlow graph; if false, use a faster eager loop for `armijo` (`wolfe` and `hager-zhang` are always compiled)."
     Units: dimless
   print_timing:
     Type: boolean
@@ -328,19 +328,19 @@ cg_newton:
     Units: dimless
   damping:
     Type: float
-    Description: "Levenberg-Marquardt damping added to the Hessian diagonal, so CG solves (H + damping I) p = -g."
+    Description: "Levenberg–Marquardt damping added to the Hessian diagonal, so CG solves (H + damping I) p = -g."
     Units: dimless
   damping_adaptive:
     Type: boolean
-    Description: "Adapt the damping from line-search acceptance. Damping decreases when the quadratic model predicts a near-full step well and increases when it predicts poorly; this lets the method approach an undamped Newton step."
+    Description: "Adapt the damping to the line search: multiply it by `damping_down` after a near-full step and by `damping_up` after a very small one, toward an undamped Newton step."
     Units: dimless
   damping_min:
     Type: float
-    Description: "Lower bound for adaptive Levenberg-Marquardt damping."
+    Description: "Lower bound for adaptive Levenberg–Marquardt damping."
     Units: dimless
   damping_max:
     Type: float
-    Description: "Upper bound for adaptive Levenberg-Marquardt damping."
+    Description: "Upper bound for adaptive Levenberg–Marquardt damping."
     Units: dimless
   damping_down:
     Type: float
@@ -352,19 +352,19 @@ cg_newton:
     Units: dimless
   hvp_mode:
     Type: string
-    Description: "Method used to compute Hessian-vector products: autodiff uses the exact reverse-over-reverse Hessian; banded extracts a frozen 9-point horizontal stencil by graph colouring for identity mappings. Nonperiodic SSA and Nz=2 MOLHO use compact stencils; other supported cases use generalized component blocks."
+    Description: "Hessian-vector products: `autodiff` (exact, reverse-over-reverse) or `banded` (a frozen 9-point stencil extracted by graph coloring; identity mapping only)."
     Units: dimless
   hvp_verify:
     Type: boolean
-    Description: "For hvp_mode=banded, compare the colour-extracted stencil with the exact autodiff Hessian on a random vector. This debug check is expensive because it traces the otherwise unused double-backward Hessian graph, so it should be enabled when changing the energy or discretization rather than in production."
+    Description: "With `hvp_mode: banded`, compare the stencil with the exact autodiff Hessian on a random vector and warn if they differ. Expensive: for checking changes to the energy or discretization."
     Units: dimless
   probe_mode:
     Type: string
-    Description: "Method used by the component and spatial colouring probes when hvp_mode=banded: autodiff uses exact reverse-over-reverse Hessian-vector products and is the production MOLHO mode; fd uses central finite differences in double precision; forward uses exact forward-over-reverse products for validation. The number of probes depends on Nz and the periodic grid dimensions."
+    Description: "Probes of the stencil with `hvp_mode: banded`: `autodiff` (exact reverse-over-reverse, for production), `fd` (central finite differences, in double precision) or `forward` (exact forward-over-reverse, for validation)."
     Units: dimless
   probe_batch:
     Type: integer
-    Description: "Number of MOLHO stencil probes evaluated per batched autodiff HVP call. Zero evaluates probes individually. Requires an identity mapping with batch size one and probe_mode=autodiff; memory use grows with the batch."
+    Description: "MOLHO stencil probes per batched autodiff call; 0 evaluates them one by one. Needs `hvp_mode: banded`, `probe_mode: autodiff` and an identity mapping with batch size one; memory grows with it."
     Units: dimless
   preconditioner:
     Type: string
@@ -394,11 +394,11 @@ cg_newton:
 error_estimator:
   enabled:
     Type: boolean
-    Description: "Enable the diagnostic a-posteriori velocity-error estimator. At the current (network) velocity it evaluates the energy gradient g and the frozen banded Hessian H of cg_newton on a shadow identity mapping, runs k preconditioned CG iterations on (H + damping I) delta = -g (plus newton_steps-1 chord steps), and reports -delta as the estimated error in the units used to score network solves (median relative surface-velocity error over grounded and floating ice, RMSE). Validated against Newton-CG references on AIS 32-4 km, ASE 5-1 km and Aletsch (igm-ais/error_estimator_study.md). Diagnostic only: logs a JSONL line per estimate and publishes state.err_est_* scalars; it never changes the optimization, and when disabled it adds no operation to the optimizer graph."
+    Description: "Estimate the error of the current (network) velocity by a truncated Newton correction. Diagnostic only: it logs and publishes `state.err_est_*` and never changes the optimization. Needs one full-domain patch and no `adaptive_patching`."
     Units: dimless
   freq:
     Type: integer
-    Description: "Period, in parameter updates, of the in-loop estimates made by Optimizer._estimate_error when an optimizer loop calls it (0 disables them; the start estimate is controlled by estimate_at_start). Each refresh of the frozen Hessian costs roughly one Newton step without line search, so keep freq large compared with that cost in optimizer iterations."
+    Description: "Estimate every `freq` parameter updates during the training (0: never; the start estimate is set by `estimate_at_start`). Each refresh of the frozen Hessian costs about one Newton step."
     Units: dimless
   estimate_at_start:
     Type: boolean
@@ -406,11 +406,11 @@ error_estimator:
     Units: dimless
   cg_iters:
     Type: list
-    Description: "Sorted list of PCG iteration counts k at which the first Newton step is read off and converted to metrics (one CG run, several checkpoints, keys k<k>_*). With the barotropic multigrid preconditioner k=5 is already converged on every validated case; use several values only for diagnostics. The largest k feeds the chord steps and, with newton_steps=1, is the estimate reported as est_*."
+    Description: "PCG iteration counts at which the first Newton step is read off (keys `k<k>_*`); the largest sets the iterations of the estimate. Several values serve diagnostics only."
     Units: dimless
   cg_tol:
     Type: float
-    Description: "Relative tolerance on the preconditioned residual of the PCG solve; iterations stop early when <r, P^-1 r> falls below cg_tol squared times its initial value."
+    Description: "Relative tolerance of the PCG solve: it stops when the preconditioned residual norm, sqrt(r · M^-1 r), is below `cg_tol` times that of the gradient."
     Units: dimless
   hvp_mode:
     Type: string
@@ -418,11 +418,11 @@ error_estimator:
     Units: dimless
   probe_mode:
     Type: string
-    Description: "How banded stencils are probed: fd (central finite differences of the gradient; default, halves the first-call trace, exact enough in double precision and automatically replaced by autodiff when the estimator runs in single precision), autodiff (reverse-over-reverse), or forward (forward-over-reverse; traces very slowly on large grids)."
+    Description: "Probes of the banded stencil: `fd` (central finite differences of the gradient; `autodiff` in single precision), `autodiff` (reverse-over-reverse) or `forward` (forward-over-reverse; slow to trace on large grids)."
     Units: dimless
   hvp_verify:
     Type: boolean
-    Description: "At the first estimate, compare the frozen banded Hessian with one exact autodiff Hessian-vector product and warn if they differ by more than 1e-6 relative (diagnoses energies that couple beyond the 9-point stencil)."
+    Description: "At the first estimate, compare the banded Hessian with one exact autodiff Hessian-vector product and warn if they differ by more than 1e-6 (relative)."
     Units: dimless
   preconditioner:
     Type: string
@@ -443,31 +443,31 @@ error_estimator:
       Units: dimless
   damping:
     Type: float
-    Description: "Levenberg-Marquardt damping added to the Hessian diagonal in the estimator's linear solve; keeps ice-free degrees of freedom nonsingular."
+    Description: "Levenberg–Marquardt damping added to the Hessian diagonal in the estimator's linear solve; keeps ice-free degrees of freedom nonsingular."
     Units: dimless
   operator_update_freq:
     Type: integer
-    Description: "Optional upper bound on the number of estimates between refreshes of the frozen banded Hessian and preconditioner. Zero relies on the velocity- and input-change guards without a count cap; one rebuilds at every estimate. Between refreshes the stencil is reused at the new gradient, which removes ~85 % of the per-estimate cost."
+    Description: "Maximum number of estimates between refreshes of the frozen Hessian and preconditioner; 0: no cap (refresh on velocity or input changes only); 1: refresh at every estimate."
     Units: dimless
   operator_refresh_rel_change:
     Type: float
-    Description: "Refresh the frozen Hessian as soon as the RMS relative change of the velocity since the last refresh exceeds this value. Any change in the energy inputs also forces a refresh. A Hessian frozen at an early, near-zero iterate is useless a few hundred iterations later, so a count alone is unsafe."
+    Description: "Refresh the frozen Hessian when the RMS relative change of the velocity since the last refresh exceeds this value; any change in the energy inputs also refreshes it."
     Units: dimless
   newton_steps:
     Type: integer
-    Description: "Number of Newton-type steps accumulated into the estimate. 1 is the linearised correction, which under-estimates floating-ice error by 10-35 % on AIS 16-4 km; each further step is a chord step (gradient re-evaluated at u + delta, same frozen Hessian and preconditioner) costing one gradient and one PCG solve. Validation: 2 steps remove the bias (ratio 0.98-1.04 on AIS, 1.14 on ASE 1 km), 3 steps give 0.94-0.97 everywhere. Default 2 (within the 20 % accuracy target); use 3 for tighter estimates. The k-sweep (k*_ keys) always refers to the first step; step<n>_* keys hold the accumulated correction, which becomes est_*."
+    Description: "Newton-type steps accumulated into the estimate: 1 is the linearized correction, which underestimates the floating-ice error; each further chord step (same frozen Hessian) costs one gradient and one PCG solve."
     Units: dimless
   disable_xla:
     Type: boolean
-    Description: "Switch off XLA auto-clustering (enabled globally by the Adam optimizer module) while the estimator's own graphs are built and run. Auto-clustering the large double-precision Hessian graphs costs minutes of compile time and tens of GB of host memory at AIS 4-8 km; the optimizer's graphs keep their XLA setting."
+    Description: "Switch off XLA auto-clustering while the estimator's graphs are built and run, as it costs minutes of compilation and much host memory on large grids; the optimizer keeps its setting."
     Units: dimless
   precision:
     Type: string
-    Description: "Floating-point precision of the estimator (single or double); null uses numerics.precision. Double is the default because the banded Hessian probing and the multigrid coarsening lose positive definiteness in single precision once velocities are realistic (the preconditioner then returns NaN). When it differs from numerics.precision the estimator builds its own discretization constants and cost function in that precision."
+    Description: "Precision of the estimator, `single` or `double`; `null` uses `numerics.precision`. `double` is the default, as the banded Hessian and the multigrid preconditioner can fail (NaN) in single precision."
     Units: dimless
   use_basin_mask:
     Type: boolean
-    Description: "Restrict the error statistics to state.basinmask > 0.5 when that field exists (matches the ASE scoring convention)."
+    Description: "Restrict the error statistics to state.basinmask > 0.5 when that field exists."
     Units: dimless
   record_path:
     Type: string
@@ -475,7 +475,7 @@ error_estimator:
     Units: dimless
   save_fields_dir:
     Type: string
-    Description: "If set, write the surface velocity of the iterate and the estimated surface error components to <dir>/fields_<n>.npz at every estimate (offline baselines such as iterate-difference extrapolation). null disables."
+    Description: "If set, write the surface velocity of the iterate and the estimated surface error components to `<dir>/fields_<n>.npz` at every estimate (offline baselines such as iterate-difference extrapolation). `null` disables."
     Units: dimless
   publish_field:
     Type: boolean
@@ -483,7 +483,7 @@ error_estimator:
     Units: dimless
   reference_file:
     Type: string
-    Description: "Optional NetCDF with uvelsurf and vvelsurf of a reference solution on the same grid. When given, the true error of the current velocity (true_*) and of the corrected velocity u + delta (corr_*) are logged next to the estimate for validation."
+    Description: "NetCDF file with `uvelsurf` and `vvelsurf` of a reference solution on the same grid; if given, the true errors of the current and corrected velocities are logged for validation."
     Units: dimless
   verbose:
     Type: boolean
@@ -492,7 +492,7 @@ error_estimator:
 gauss_newton:
   cg_max_iter:
     Type: integer
-    Description: "Maximum PCG iterations for the damped network-weight Gauss-Newton system."
+    Description: "Maximum PCG iterations for the damped network-weight Gauss–Newton system."
     Units: dimless
   forcing_eta_min:
     Type: float
@@ -512,7 +512,7 @@ gauss_newton:
     Units: dimless
   damping_rel_init:
     Type: float
-    Description: "Initial LM damping relative to the estimated largest Gauss-Newton eigenvalue."
+    Description: "Initial LM damping relative to the estimated largest Gauss–Newton eigenvalue."
     Units: dimless
   damping_rel_min:
     Type: float
@@ -532,11 +532,11 @@ gauss_newton:
     Units: dimless
   damping_down:
     Type: float
-    Description: "Factor used to reduce Gauss-Newton damping after an accurate model step."
+    Description: "Factor used to reduce Gauss–Newton damping after an accurate model step."
     Units: dimless
   damping_up:
     Type: float
-    Description: "Factor used to increase Gauss-Newton damping after a rejected or inaccurate step."
+    Description: "Factor used to increase Gauss–Newton damping after a rejected or inaccurate step."
     Units: dimless
   solve_retries:
     Type: integer
@@ -548,15 +548,15 @@ gauss_newton:
     Units: dimless
   armijo_c1:
     Type: float
-    Description: "Sufficient-decrease constant for stateless Gauss-Newton trial steps."
+    Description: "Sufficient-decrease constant for stateless Gauss–Newton trial steps."
     Units: dimless
   armijo_contraction:
     Type: float
-    Description: "Step contraction factor for the Gauss-Newton Armijo search."
+    Description: "Step contraction factor for the Gauss–Newton Armijo search."
     Units: dimless
   line_search_max_iter:
     Type: integer
-    Description: "Maximum stateless cost evaluations in one Gauss-Newton line search."
+    Description: "Maximum stateless cost evaluations in one Gauss–Newton line search."
     Units: dimless
   hu_mode:
     Type: string
@@ -580,7 +580,7 @@ gauss_newton:
     Units: dimless
   print_timing:
     Type: boolean
-    Description: "Print parseable Gauss-Newton preparation, sketch, PCG, and line-search timings."
+    Description: "Print parseable Gauss–Newton preparation, sketch, PCG, and line-search timings."
     Units: dimless
   nystrom:
     rank:
@@ -611,22 +611,22 @@ tridiag_newton:
   scalar_flowline:
     Type: boolean
     Units: dimless
-    Description: "For an exactly y-invariant flowline with zero transverse velocity, solve only the symmetry-reduced flow-parallel scalar tridiagonal system. Initial-state validation rejects non-invariant inputs. Requires analytic assembly and the standard relative-cost stopping rule."
+    Description: "For an exactly y-invariant flowline with zero transverse velocity, solve only the flow-parallel scalar tridiagonal system. Needs analytic assembly and the standard relative-cost stopping rule."
   damping:
     Type: float
-    Description: "Levenberg-Marquardt damping added to the Hessian diagonal, so the direct solve is for (H + damping I) p = -g."
+    Description: "Levenberg–Marquardt damping added to the Hessian diagonal, so the direct solve is for (H + damping I) p = -g."
     Units: dimless
   damping_adaptive:
     Type: boolean
-    Description: "Adapt the damping from line-search acceptance. Damping decreases when the quadratic model predicts a near-full step well and increases when it predicts poorly; this lets the method approach an undamped Newton step."
+    Description: "Adapt the damping to the line search: multiply it by `damping_down` after a near-full step and by `damping_up` after a very small one, toward an undamped Newton step."
     Units: dimless
   damping_min:
     Type: float
-    Description: "Lower bound for adaptive Levenberg-Marquardt damping."
+    Description: "Lower bound for adaptive Levenberg–Marquardt damping."
     Units: dimless
   damping_max:
     Type: float
-    Description: "Upper bound for adaptive Levenberg-Marquardt damping."
+    Description: "Upper bound for adaptive Levenberg–Marquardt damping."
     Units: dimless
   damping_down:
     Type: float
@@ -734,7 +734,7 @@ ss_esoap:
     Units: dimless
   check_freq:
     Type: integer
-    Description: "Iterations between two trigger checks. The check is O(m^3) on a layer of width m, so raising this to 5-10 amortises it on wide layers; the default of 1 is tuned for PINN-sized layers."
+    Description: "Iterations between two trigger checks. Each check is O(m^3) on a layer of width m: 5 to 10 amortizes it on wide layers; 1 suits PINN-sized layers."
     Units: dimless
   warmup:
     Type: integer
@@ -754,7 +754,7 @@ ss_esoap:
     Units: dimless
   relative_damping:
     Type: float
-    Description: "Additional ridge added to an SS-eSOAP Kronecker factor A before its eigendecomposition, relative to its scale: A + (damping + relative_damping trace(A)/m) I. The factors are rank-deficient (a decaying sum of G G^T), and with the absolute damping below float32 resolution their null space is a cluster of eigenvalues at rounding-noise level, on which cuSOLVER's float32 eigendecomposition can fail to converge and stop the run; the default 1e-6 lifts that cluster above the noise. 0 keeps the absolute damping only (the behaviour before this option)."
+    Description: "Ridge added to each SS-eSOAP Kronecker factor A before its eigendecomposition: A + (`damping` + `relative_damping` trace(A)/m) I. It keeps the float32 eigendecomposition from failing; 0 keeps the absolute damping only."
     Units: dimless
   weight_decay:
     Type: float
@@ -770,7 +770,7 @@ ss_esoap:
     Units: dimless
   lr_auto_drop_patience:
     Type: integer
-    Description: "Length of each cost-comparison window for an automatic one-time learning-rate drop. A non-positive value disables the controller. This selects the drop time, not the initial learning rate, and is mutually exclusive with lr_drop_iter."
+    Description: "Length of each cost-comparison window of the automatic one-time learning-rate drop; 0 or less disables it. Exclusive with `lr_drop_iter`."
     Units: iteration
   lr_auto_drop_warmup:
     Type: integer
@@ -787,7 +787,7 @@ sequential:
     Units: dimless
 line_search:
   Type: string
-  Description: "Line-search method for the optimizers that use one: armijo, wolfe (strong Wolfe), or hager-zhang. Armijo uses cost-only trial evaluations where the optimizer supports them; Wolfe reuses bracket endpoint evaluations; Hager-Zhang is implemented locally without TensorFlow Probability and preserves projected-step handling for bounded mappings."
+  Description: "Line search of the optimizers that use one: `armijo`, `wolfe` (strong Wolfe) or `hager-zhang`."
   Units: dimless
 inputs:
   Type: list
@@ -815,7 +815,7 @@ normalization:
         Units: MPa^{-n} y^{-1}
       tau_ref:
         Type: float
-        Description: "Fixed offset for the input tau_ref, for u_ref = 100 m/yr."
+        Description: "Fixed offset for the input tau_ref, for u_ref = 100 m yr^{-1}."
         Units: MPa
       slidingco:
         Type: float
@@ -897,11 +897,11 @@ network:
     Units: dimless
   pretrained_path:
     Type: string
-    Description: "Pretrained network to load when pretrained is true (required then). A bare name selects an emulator shipped with igm: dahunet.keras, dahunet_mini.keras, dahunet_micro.keras, dahunet_edu.keras, or a legacy .h5 folder such as pinnbp_10_4_cnn_16_32_2_1_a (trained with u_ref = 1). Otherwise a path to a .keras artifact, an artifact directory, or a legacy folder holding model.h5 and fieldin.dat; a relative path is looked up in the directory igm_run is launched from."
+    Description: "Network to load when `pretrained` is true: the name of an emulator shipped with IGM (e.g. `dahunet_mini.keras`) or a path to a network file or folder, relative to where `igm_run` is launched."
     Units: dimless
   save_model:
     Type: boolean
-    Description: "Save the network in the output folder, as an emulator artifact: emulator_init.keras after the initial training, and emulator_final.keras at the end of the run. A run with the same settings starts from it with pretrained true and pretrained_path set to the file; with nbit_init 0, it skips its own initial training."
+    Description: "Save the network in the output folder, `emulator_init.keras` after the initial training and `emulator_final.keras` at the end, for another run to load with `pretrained: true`."
     Units: dimless
   print_summary:
     Type: boolean
@@ -913,7 +913,7 @@ network:
     Units: dimless
   seed:
     Type: integer
-    Description: "Seed of the initial weights of a network trained from scratch, for reproducible runs; null draws new weights at each run."
+    Description: "Seed of the initial weights of a network trained from scratch, for reproducible runs; `null` draws new weights at each run."
     Units: dimless
   fp16_inference:
     Type: boolean
@@ -925,13 +925,13 @@ network:
     Units: dimless
   params:
     Type: dict
-    Description: "Hyperparameters of a network built from scratch (pretrained: false); the keys depend on `architecture`, and an empty dict uses its built-in defaults. The defaults, tuned with Optuna, are those of dahunet: its backbone (`backend`: cnn, fno or mlp), the physics-based `features` added to the inputs (among dsdx, dsdy, grad_s, u_sia, u_weertman, u_float), and the filters, layers, kernel size and residual connections of the cnn backbone."
+    Description: "Hyperparameters of a network built from scratch, by `architecture` (empty: its defaults). For `dahunet`: the `backend` (`cnn`, `fno` or `mlp`), the input `features` (among `dsdx`, `dsdy`, `grad_s`, `u_sia`, `u_weertman`, `u_float`) and the `cnn` layout."
     Units: dimless
 adaptive_time:
-  Description: "Experimental: when to retrain the network, besides retrain_freq."
+  Description: "When to retrain the network, besides retrain_freq."
   method:
     Type: string
-    Description: "none: retrain every retrain_freq time steps; shift_distribution: also retrain as soon as the inputs drift by more than retrain_threshold (a z-score); credit: retrain once the accumulated change of the inputs exceeds credit.kappa."
+    Description: "`none`: retrain every `retrain_freq` time steps; `shift_distribution`: also when the inputs drift by more than `retrain_threshold` (a z-score); `credit`: when the accumulated input change exceeds `credit.kappa`."
     Units: dimless
   enabled_observation:
     Type: boolean
@@ -951,14 +951,14 @@ adaptive_time:
       Description: "JSON-lines log of the credit at each time step."
       Units: dimless
 adaptive_patching:
-  Description: "Experimental: train the network on the windows of the domain whose inputs change most."
+  Description: "Train the network on the windows of the domain whose inputs change most."
   enabled:
     Type: boolean
     Description: "Train on selected windows instead of the patches of data_preparation."
     Units: dimless
   windows:
     Type: string
-    Description: "Candidate windows: regular_grid (non-overlapping tiles) or peak_augmented (tiles plus windows centred on the largest changes)."
+    Description: "Candidate windows: regular_grid (non-overlapping tiles) or peak_augmented (tiles plus windows centered on the largest changes)."
     Units: dimless
   n_extra_peaks:
     Type: integer
@@ -998,11 +998,11 @@ adaptive_patching:
     Units: dimless
   record_path:
     Type: string
-    Description: "JSON-lines log of the selected windows; null writes training_windows.jsonl."
+    Description: "JSON-lines log of the selected windows; `null` writes `training_windows.jsonl`."
     Units: dimless
   rng_seed:
     Type: integer
-    Description: "Seed of the window drawing; null draws differently at each call."
+    Description: "Seed of the window drawing; `null` draws differently at each call."
     Units: dimless
   rescore_freq:
     Type: integer
@@ -1024,7 +1024,7 @@ halt:
     Units: dimless
   success:
     Type: list
-    Description: "List of success rules, each with a criterion and the metric it applies to, e.g. {criterion: abs_change, metric: u, abs_change: {tol: 1.0}}; settings given under the name of the criterion override those of criteria, others are not read."
+    Description: "List of success rules, each a `criterion` and the `metric` it applies to, e.g. `{criterion: abs_change, metric: u, abs_change: {tol: 1.0}}`; settings under the criterion name override `criteria`."
     Units: dimless
   raise_on_failure:
     Type: boolean
@@ -1032,7 +1032,7 @@ halt:
     Units: dimless
   failure:
     Type: list
-    Description: "List of failure rules, each with a criterion and the metric it applies to, e.g. {criterion: nan, metric: u}; settings given under the name of the criterion override those of criteria, others are not read."
+    Description: "List of failure rules, each a `criterion` and the `metric` it applies to, e.g. `{criterion: nan, metric: u}`; settings under the criterion name override `criteria`."
     Units: dimless
   criteria:
     rel_tol:
@@ -1056,11 +1056,11 @@ halt:
     abs_tol:
       tol:
         Type: float
-        Description: "Default tolerance for the absolute-change criterion."
+        Description: "Default tolerance of the absolute criterion: satisfied when the norm of the metric (e.g. of the gradient) is below it."
         Units: dimless
       ord:
         Type: string
-        Description: "Default type of norm for the absolute-change criterion."
+        Description: "Default type of norm for the absolute criterion."
         Units: dimless
     abs_change:
       tol:
@@ -1130,12 +1130,12 @@ vertical_velocity:
   method:
     Type: string
     Units: dimless
-    Description: "Version 3: fluxform (default; alias kinematic) takes the divergence of the ice flux between the bed and each node with the thk module's scheme, so the surface vertical velocity is consistent with the thickness update; incompressibility integrates the horizontal divergence with a centred matrix form. Deprecated versions 1-2: kinematic or incompressibility."
+    Description: "`fluxform` (alias `kinematic`): flux divergence with the scheme of `thk`, consistent with the thickness update; `incompressibility`: integrated horizontal divergence. With the deprecated `version` 1 or 2: `kinematic` or `incompressibility`."
   slope_stencil:
     Type: string
     Units: dimless
-    Description: "fluxform only. Stencil of the layer slope grad(z_l) in w = u·grad(z_l) − div(Q_l): staggered (corner gradient of the ice-flow energy averaged to the cell centres, the slope the velocities were solved against; least grid-scale noise) or central (unstaggered, as the matrix form)."
+    Description: "With `method: fluxform`, stencil of the layer slope: `staggered` (the slope the velocity was solved with, least noisy) or `central` (unstaggered)."
   smooth_sigma:
     Type: float
-    Units: cells
-    Description: "Ice-masked Gaussian filter (standard deviation in grid cells) applied to W after its computation; 0 disables it. The default of 1 cell removes the one-cell numerical texture of W (it sits at one cell at any resolution) without bias. Set 0 to keep W exactly consistent with the thickness update (fluxform)."
+    Units: grid cells
+    Description: "Standard deviation of an ice-masked Gaussian filter applied to `W`, removing its one-cell texture; 0 disables it, keeping `W` exactly consistent with the thickness update."

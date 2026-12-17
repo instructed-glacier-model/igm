@@ -13,7 +13,7 @@ verbosity:
 divide_by_density:
   Type: integer
   Units: dimless
-  Description: "Divisor applied to the precipitation field when converting from model units to monthly values for texture generation; set to 1 to disable unit conversion."
+  Description: "Divisor of the precipitation (kg m^-2 yr^-1), which is then divided by 12 into the monthly precipitation (mm) that the network reads; keep 1 with the climate of IGM."
 resolution:
   Type: integer
   Units: dimless

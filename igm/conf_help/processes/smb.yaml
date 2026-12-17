@@ -5,7 +5,7 @@ method:
 smb_outside_icemask:
   Type: float
   Units: m yr^{-1} ice eq.
-  Description: "SMB imposed outside the icemask (if an icemask is provided) where the computed SMB is positive, to prevent ice build-up in masked-out areas, which results from accumulation plus incoming ice flux. Lower it (e.g. -50) if ice still builds up outside the mask."
+  Description: "SMB imposed outside the `icemask` where the computed SMB is not negative, so that ice does not build up there; lower it (e.g. -50) if it still does."
 simple:
   Description: "Gradient-based SMB from a time series of ablation and accumulation gradients, ELA and maximum accumulation."
   update_freq:
@@ -27,16 +27,16 @@ simple:
       Description: "Enable the correction of the ELA for insolation (aspect and slope of the surface) of [Henz et al. (2025)](https://doi.org/10.5194/tc-19-5913-2025)."
     solar_elevation:
       Type: float
-      Units: ° (degree)
-      Description: "Solar elevation angle above the horizon (one single value as a midsummer midday value, depending on latitude, see Henz et al. 2025) [degrees]. The default (60°) is the value for the latitude of the Alps."
+      Units: °
+      Description: "Solar elevation angle above the horizon, one midsummer midday value depending on latitude (Henz et al., 2025); the default, 60°, suits the Alps."
     solar_azimuth:
       Type: float
-      Units: ° (degree)
+      Units: °
       Description: "Solar azimuth angle [degrees]. Clockwise from north (180 = sun from the south, e.g. for the Northern hemisphere)."
     ela_per_degree_incidence:
       Type: float
       Units: m °^{-1}
-      Description: "Change in ELA per degree of incidence angle [m/°]. The ELA is shifted by this value times the difference between the incidence angles on a flat surface and on the local surface; the default (5 m per degree) is from Henz et al. (2025)."
+      Description: "ELA shift per degree of difference between the incidence angles on a flat surface and on the local surface; the default, 5 m per degree, is from Henz et al. (2025)."
     plot_insolation_check:
       Type: bool
       Units: dimless
@@ -80,11 +80,11 @@ accpdd:
   melt_factor_snow:
     Type: float
     Units: m yr^{-1} °C^{-1} w.e.
-    Description: "Degree-day melt factor for snow, in water equivalent. The default corresponds to 3 mm w.e. d-1 °C-1 (value in mm w.e. d-1 °C-1 × 0.365242)."
+    Description: "Degree-day melt factor for snow, in water equivalent. The default corresponds to 3 mm w.e. d^{-1} °C^{-1} (value in mm w.e. d^{-1} °C^{-1} × 0.365242)."
   melt_factor_ice:
     Type: float
     Units: m yr^{-1} °C^{-1} w.e.
-    Description: "Degree-day melt factor for ice, in water equivalent. The default corresponds to 8 mm w.e. d-1 °C-1 (value in mm w.e. d-1 °C-1 × 0.365242)."
+    Description: "Degree-day melt factor for ice, in water equivalent. The default corresponds to 8 mm w.e. d^{-1} °C^{-1} (value in mm w.e. d^{-1} °C^{-1} × 0.365242)."
   shift_hydro_year:
     Type: float
     Units: yr
