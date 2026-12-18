@@ -19,7 +19,7 @@ with open("README.md", "r") as f:
 
 setup(
     name="igm-model",
-    version="3.3.0",
+    version="3.3.1",
     author="IGM authors",
     author_email="guillaume.jouvet@unil.ch",
     url="https://igm-model.org/",
