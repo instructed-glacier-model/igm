@@ -1,0 +1,47 @@
+isostasy:
+
+  # ELVA: Bueler et al. (2007), uniform fields, implicit. LV-ELVA: Swierczek-Jereczek et al. (2024,
+  # FastIsostasy), laterally variable lithosphere thickness and viscosity, explicit. Each block's
+  # defaults are its paper's.
+  method: ELVA
+  frequency: 100 # years between two isostasy steps
+  gravity: 9.81 # m/s^2
+  ice_density: 910.0 # kg/m^3
+
+  elastic:
+    quadrature_points: 4 # Gauss-Legendre points per cell side for the Green's function kernel
+
+  projection:
+    correct_distortion: false # K of eqs. 2, 7 and 14: state.distortion_factor if the input provides it, else polar stereographic from x and y
+    true_scale_latitude: -71.0 # deg, of the polar stereographic projection; the sign selects the pole
+
+  ELVA:
+    flexural_rigidity:
+      poisson_ratio: 0.5
+      youngs_modulus: 6.6e10 # N m^-2
+      lithosphere_thickness: 88e3 # m, unless the state carries a lithosphere_thickness field
+      density: 0 # kg/m^3; a lithosphere density counts the elastic displacement as displaced mantle (eq. 8)
+    half_space:
+      density: 3300 # kg/m^3
+      viscosity: 1e21 # Pa s, unless the state carries a viscosity field
+      effective_viscosity_scaling: false # FastIsostasy's compressibility and calibration correction (Appendix C)
+    mantle:
+      density: 3300 # kg/m^3, in the pressure term
+
+  LV-ELVA:
+    time_stepping: euler # euler or rk4
+    flexural_rigidity:
+      poisson_ratio: 0.28
+      youngs_modulus: 6.6e10 # N m^-2
+      lithosphere_thickness: 150e3 # m, unless the state carries a lithosphere_thickness field
+      density: 3200 # kg/m^3
+    half_space:
+      density: 3400 # kg/m^3
+      viscosity: 1e21 # Pa s, unless the state carries a viscosity field
+      effective_viscosity_scaling: true
+    mantle:
+      density: 3400 # kg/m^3, in the pressure term
+      # Viscous channels between the lithosphere and the half-space, top down, lumped by the induction of
+      # eqs. 4-5 (Cathles 1975); the paper's per-channel E and nu enter none of its equations
+      channel_boundaries: [] # m, depth of each channel's base; FastIsostasy's default is [400e3]
+      channel_viscosities: [] # Pa s, one per channel; FastIsostasy's default is [1e19]

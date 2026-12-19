@@ -1,0 +1,6 @@
+description: Glacial isostatic adjustment of the bed, elastic lithosphere over a viscous asthenosphere (ELVA, Bueler et al. 2007) or its laterally variable form (LV-ELVA, Swierczek-Jereczek et al. 2024)
+category: lithosphere
+type: community #  `core`, `community`, `experimental`, or `deprecated`
+authors: [Brandon Finley]
+needs: [thk, topg]
+updates: [topg, usurf, bed_displacement, viscous_displacement, elastic_displacement]

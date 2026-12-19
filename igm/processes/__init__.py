@@ -9,4 +9,4 @@ from . import (
 from . import smb_accpdd, smb_oggm, smb_simple
 from . import smb, climate
 from . import clim_glacialindex, clim_oggm, glerosion
-from . import texture, gflex, avalanche, particles, rockflow, read_output
+from . import texture, gflex, isostasy, avalanche, particles, rockflow, read_output

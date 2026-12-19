@@ -1,0 +1,114 @@
+method:
+  Type: string
+  Units: dimless
+  Description: "Solid-Earth model: `ELVA` (elastic lithosphere, viscous asthenosphere, uniform properties, implicit; [@Bueler2007]) or `LV-ELVA` (laterally variable lithosphere thickness and viscosity, explicit; [@SwierczekJereczek2024], FastIsostasy). Each has its own parameter block below, with its paper's defaults."
+frequency:
+  Type: float
+  Units: y
+  Description: "Years between two isostasy steps; each step integrates the time elapsed since the last."
+gravity:
+  Type: float
+  Units: m s^{-2}
+  Description: "Gravitational acceleration."
+ice_density:
+  Type: float
+  Units: kg m^{-3}
+  Description: "Ice density, for the load."
+elastic:
+  quadrature_points:
+    Type: integer
+    Units: dimless
+    Description: "Gauss-Legendre points per cell side used to integrate the elastic Green's function kernel over each grid cell."
+projection:
+  correct_distortion:
+    Type: boolean
+    Units: dimless
+    Description: "Correct the distortion of the map projection with FastIsostasy's factor K, the true length of a cell side over its projected length (eqs. 2, 7 and 14 of [@SwierczekJereczek2024]): the state field `distortion_factor` when the input provides it, otherwise computed for a polar stereographic projection from `x` and `y`. False is a flat domain, K = 1. K enters LV-ELVA and the elastic displacement; ELVA ignores it."
+  true_scale_latitude:
+    Type: float
+    Units: deg
+    Description: "Latitude of true scale of the polar stereographic projection when K is computed (-71 for EPSG:3031, 70 for EPSG:3413); its sign selects the pole."
+ELVA:
+  flexural_rigidity:
+    poisson_ratio:
+      Type: float
+      Units: dimless
+      Description: "Poisson ratio of the lithosphere."
+    youngs_modulus:
+      Type: float
+      Units: N m^{-2}
+      Description: "Young's modulus of the lithosphere."
+    lithosphere_thickness:
+      Type: float
+      Units: m
+      Description: "Thickness of the elastic lithosphere, unless the state carries a `lithosphere_thickness` field."
+    density:
+      Type: float
+      Units: kg m^{-3}
+      Description: "Lithosphere density; a non-zero value counts the elastic displacement as displaced mantle (eq. 8 of [@SwierczekJereczek2024])."
+  half_space:
+    density:
+      Type: float
+      Units: kg m^{-3}
+      Description: "Density of the viscous half-space."
+    viscosity:
+      Type: float
+      Units: Pa s
+      Description: "Viscosity of the half-space, unless the state carries a `viscosity` field."
+    effective_viscosity_scaling:
+      Type: boolean
+      Units: dimless
+      Description: "Apply FastIsostasy's compressibility and calibration correction to the viscosity (Appendix C of [@SwierczekJereczek2024])."
+  mantle:
+    density:
+      Type: float
+      Units: kg m^{-3}
+      Description: "Mantle density in the hydrostatic pressure term."
+LV-ELVA:
+  time_stepping:
+    Type: string
+    Units: dimless
+    Description: "Explicit integrator of the viscous displacement: `euler` or `rk4`."
+  flexural_rigidity:
+    poisson_ratio:
+      Type: float
+      Units: dimless
+      Description: "Poisson ratio of the lithosphere."
+    youngs_modulus:
+      Type: float
+      Units: N m^{-2}
+      Description: "Young's modulus of the lithosphere."
+    lithosphere_thickness:
+      Type: float
+      Units: m
+      Description: "Thickness of the elastic lithosphere, unless the state carries a `lithosphere_thickness` field."
+    density:
+      Type: float
+      Units: kg m^{-3}
+      Description: "Lithosphere density; counts the elastic displacement as displaced mantle (eq. 8 of [@SwierczekJereczek2024])."
+  half_space:
+    density:
+      Type: float
+      Units: kg m^{-3}
+      Description: "Density of the viscous half-space."
+    viscosity:
+      Type: float
+      Units: Pa s
+      Description: "Viscosity of the half-space, unless the state carries a `viscosity` field."
+    effective_viscosity_scaling:
+      Type: boolean
+      Units: dimless
+      Description: "Apply FastIsostasy's compressibility and calibration correction to the viscosity (Appendix C of [@SwierczekJereczek2024])."
+  mantle:
+    density:
+      Type: float
+      Units: kg m^{-3}
+      Description: "Mantle density in the hydrostatic pressure term."
+    channel_boundaries:
+      Type: list
+      Units: m
+      Description: "Depth of the base of each viscous channel between the lithosphere and the half-space, top down; empty for none (FastIsostasy's default is [400e3]). The channels are lumped by the induction of eqs. 4-5 ([@Cathles1975])."
+    channel_viscosities:
+      Type: list
+      Units: Pa s
+      Description: "Viscosity of each channel, one per entry of `channel_boundaries` (FastIsostasy's default is [1e19])."

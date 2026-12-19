@@ -403,3 +403,18 @@ area:
   Shape: ()
   Units: km^{2}
   Description: "Glaciated area"
+bed_displacement:
+  Module: isostasy
+  Shape: (ny, nx)
+  Units: m
+  Description: "Isostatic displacement of the bed, viscous plus elastic"
+viscous_displacement:
+  Module: isostasy
+  Shape: (ny, nx)
+  Units: m
+  Description: "Viscous part of the isostatic bed displacement"
+elastic_displacement:
+  Module: isostasy
+  Shape: (ny, nx)
+  Units: m
+  Description: "Elastic part of the isostatic bed displacement"
