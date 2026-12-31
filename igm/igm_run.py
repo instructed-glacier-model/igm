@@ -129,7 +129,13 @@ def run(cfg: DictConfig) -> None:
 
     if not cfg.core.url_data == "":
         folder_path = state.original_cwd.joinpath(cfg.core.folder_data)
-        download_unzip_and_store(cfg.core.url_data, folder_path)
+        expected_files = []
+        nc_file = OmegaConf.select(cfg, "inputs.load_ncdf.input_file")
+        if nc_file:
+            expected_files.append(nc_file)
+        if OmegaConf.select(cfg, "inputs.local.type") == "netcdf":
+            expected_files.append(cfg.inputs.local.filename)
+        download_unzip_and_store(cfg.core.url_data, folder_path, expected_files)
 
     (
         imported_inputs_modules,
