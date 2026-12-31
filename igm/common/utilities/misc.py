@@ -7,39 +7,57 @@ import sys
 from typing import Tuple
 
 
-def download_unzip_and_store(url, folder_path) -> None:
-    """
-    Use wget to download a ZIP file and unzip its contents to a specified folder.
-
-    Args:
-    - url (str): The URL of the ZIP file to download.
-    - folder_path (str): The path of the folder where the ZIP file's contents will be extracted.
-    # - folder_name (str): The name of the folder where the ZIP file's contents will be extracted.
-    """
-
-    import subprocess
+def download_unzip_and_store(url, folder_path, expected_files=()) -> None:
+    """Fetch missing inputs, keeping the directory check for folder-based inputs."""
     import os
+    import shutil
+    import tempfile
     import zipfile
 
-    # Ensure the destination folder exists
-    if not os.path.exists(folder_path):  # directory exists?
-        os.makedirs(folder_path)
+    folder = Path(os.path.abspath(folder_path))
+    folder = folder.parent.resolve() / folder.name
+    missing = [name for name in expected_files if not (folder / name).is_file()]
+    if not missing and folder.is_dir():
+        logging.info(f"The data already exists at '{folder}'")
+        return
 
-        # Download the file with wget
-        logging.info("Downloading the ZIP file with wget...")
-        subprocess.run(["wget", "-O", "downloaded_file.zip", url])
+    for name in missing:
+        if (folder / name).is_dir():
+            raise IsADirectoryError(folder / name)
 
-        # Unzipping the file
-        logging.info("Unzipping the file...")
-        with zipfile.ZipFile("downloaded_file.zip", "r") as zip_ref:
-            zip_ref.extractall(folder_path)
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = Path(tmp) / "download.zip"
+        extracted = Path(tmp) / "data"
+        subprocess.run(["wget", "-O", str(archive), url], check=True)
+        with zipfile.ZipFile(archive) as bundle:
+            bundle.extractall(extracted)
 
-        # Clean up (delete) the zip file after extraction
-        os.remove("downloaded_file.zip")
-        logging.info(f"File successfully downloaded and extracted to '{folder_path}'")
+        # Validate the archive before adding anything to a shared cache.
+        for name in missing:
+            if not (extracted / name).is_file():
+                raise FileNotFoundError(f"Downloaded archive is missing {name}")
 
-    else:
-        logging.info(f"The data already exists at '{folder_path}'")
+        # Check every destination before writing, including dangling links and
+        # directory junctions in an existing cache.
+        for source in extracted.rglob("*"):
+            target = folder / source.relative_to(extracted)
+            if target.resolve() != target:
+                raise ValueError(f"Indirect cache path: {target}")
+
+        folder.mkdir(parents=True, exist_ok=True)
+        for source in extracted.rglob("*"):
+            target = folder / source.relative_to(extracted)
+            if source.is_dir():
+                target.mkdir(exist_ok=True)
+            else:
+                try:
+                    output = target.open("xb")
+                except FileExistsError:
+                    if target.is_file():
+                        continue
+                    raise
+                with output, source.open("rb") as data:
+                    shutil.copyfileobj(data, output)
 
 
 class TeeStream:
